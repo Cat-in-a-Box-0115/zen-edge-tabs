@@ -405,7 +405,7 @@
     { pref: "edgetabs.darkness", label: "Darkness", title: "Darken the theme colour", min: 0, max: 90, fallback: 0, cssVar: "--edge-darkness", toCss: v => v / 100 },
     { pref: "edgetabs.contrast", label: "Tab contrast", title: "Darken the tab strip so the current tab stands out", min: 0, max: 60, fallback: 0, cssVar: "--edge-strip-shade", toCss: v => v / 100 },
   ];
-  function sliders() {
+  function watchSliderPrefs() {
     for (const s of SLIDERS) {
       const apply = () => {
         const value = Math.min(s.max, Math.max(s.min, Services.prefs.getIntPref(s.pref, s.fallback)));
@@ -419,7 +419,10 @@
       Services.prefs.addObserver(s.pref, apply);
       window.addEventListener("unload", () => Services.prefs.removeObserver(s.pref, apply), { once: true });
     }
-
+  }
+  // (the rows go into the theme picker, which Zen may create later; this
+  // part can be retried until it's there)
+  function sliders() {
     const addSliders = () => {
       const view = document.getElementById("PanelUI-zen-gradient-generator-view");
       if (!view) {
@@ -600,10 +603,16 @@
   //     by userChrome.css, through --edge-home-image. The pref
   //     edgetabs.homeImage holds the copy's file name.
   const HOME_PREF = "edgetabs.homeImage";
-  function homeImage() {
+  // Only names this script makes are used (the file is deleted on
+  // replace/remove, so a hand-edited pref must not point anywhere else)
+  const homeName = () => {
+    const name = Services.prefs.getStringPref(HOME_PREF, "");
+    return /^edge-home-image-\d+\.\w+$/.test(name) ? name : "";
+  };
+  function watchHomeImage() {
     const root = document.documentElement;
     const apply = () => {
-      const name = Services.prefs.getStringPref(HOME_PREF, "");
+      const name = homeName();
       if (name) {
         root.style.setProperty("--edge-home-image", `url("chrome://edgetabs/content/${encodeURIComponent(name)}")`);
       } else {
@@ -617,10 +626,11 @@
     apply();
     Services.prefs.addObserver(HOME_PREF, apply);
     window.addEventListener("unload", () => Services.prefs.removeObserver(HOME_PREF, apply), { once: true });
-
+  }
+  function homeImage() {
     const chromeDir = () => Services.dirsvc.get("UChrm", Ci.nsIFile);
     const removeCopy = () => {
-      const old = Services.prefs.getStringPref(HOME_PREF, "");
+      const old = homeName();
       if (old) {
         const f = chromeDir();
         f.append(old);
@@ -671,7 +681,7 @@
       label.setAttribute("value", "Home image");
       const status = document.createXULElement("label");
       status.className = "edge-home-status";
-      status.setAttribute("value", Services.prefs.getStringPref(HOME_PREF, "") ? "set" : "none");
+      status.setAttribute("value", homeName() ? "set" : "none");
       const pick = document.createXULElement("button");
       pick.setAttribute("label", "Choose…");
       pick.addEventListener("command", choose);
@@ -701,6 +711,14 @@
       root.toggleAttribute("edge-home-page", HOME.has(spec.split("#")[0]));
     };
     gBrowser.tabContainer.addEventListener("TabSelect", update);
+    // userChrome.css shows the bookmarks bar on Zen's start screen only
+    // when it's set to "Only show on New Tab" (not "Never")
+    const BM_PREF = "browser.toolbars.bookmarks.visibility";
+    const bookmarks = () =>
+      root.toggleAttribute("edge-bookmarks-newtab", Services.prefs.getCharPref(BM_PREF, "newtab") === "newtab");
+    bookmarks();
+    Services.prefs.addObserver(BM_PREF, bookmarks);
+    window.addEventListener("unload", () => Services.prefs.removeObserver(BM_PREF, bookmarks), { once: true });
     // Zen's + button opens its floating search over the current page even
     // when new tabs are real tabs; send it the way Ctrl+T goes instead.
     window.addEventListener("command", event => {
@@ -718,28 +736,32 @@
     update();
   }
 
+  // Zen may create its theme picker a little later: try every second for
+  // up to 30 seconds
+  function whenThemePickerReady(hook) {
+    if (hook()) {
+      return;
+    }
+    let tries = 0;
+    const retry = setInterval(() => {
+      if (hook() || ++tries > 30) {
+        clearInterval(retry);
+      }
+    }, 1000);
+  }
+
   function start() {
     matchThemeInTornOffWindow();
     markHomePage();
-    if (!homeImage()) {
-      setTimeout(homeImage, 3000);
-    }
+    watchHomeImage();
+    watchSliderPrefs();
     patch();
     lockTabWidthsWhileClosing();
     measurePinnedArea();
     markDropsFromOtherWindows();
-    if (!sliders()) {
-      setTimeout(sliders, 3000);
-    }
-    if (!placeThemePicker()) {
-      // Zen may create its theme picker a little later
-      let tries = 0;
-      const retry = setInterval(() => {
-        if (placeThemePicker() || ++tries > 30) {
-          clearInterval(retry);
-        }
-      }, 1000);
-    }
+    whenThemePickerReady(homeImage);
+    whenThemePickerReady(sliders);
+    whenThemePickerReady(placeThemePicker);
   }
 
   if (window.gBrowser?.tabContainer?.tabDragAndDrop) {

@@ -964,7 +964,7 @@
 }
 
 /* Darkness slider (one of the sliders the script adds to Zen's theme
-   picker; the other, Tab contrast, sets --edge-tint above): dims Zen's
+   picker; the other, Tab contrast, sets --edge-strip-shade above): dims Zen's
    theme background, the colour behind the tabs and toolbars. 0 = Zen's
    own colours. */
 #zen-browser-background {
@@ -1093,8 +1093,9 @@
 
 /* Bookmarks bar only on the start page: Firefox's "Only show on New Tab"
    covers new tab pages; this adds Zen's no-tabs start screen (which is
-   technically a blank page, so Firefox doesn't count it) */
-:root:has(#tabbrowser-tabs .tabbrowser-tab[zen-empty-tab][selected]) #PersonalToolbar[collapsed] {
+   technically a blank page, so Firefox doesn't count it). Only with that
+   setting (the script marks it), so "Never" still means never. */
+:root[edge-bookmarks-newtab]:has(#tabbrowser-tabs .tabbrowser-tab[zen-empty-tab][selected]) #PersonalToolbar[collapsed] {
   visibility: visible !important;
   min-height: var(--bookmarks-toolbar-height, 30px) !important;
   height: auto !important;
