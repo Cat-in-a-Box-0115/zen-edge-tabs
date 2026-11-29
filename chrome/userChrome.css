@@ -829,6 +829,24 @@
     -moz-window-dragging: no-drag !important;
   }
 
+  /* The library button's download badge (Zen 1.24+: the last download's
+     icon, or a progress ring while downloading). Zen puts it 8px above
+     the button, which here is past the top of the window; keep it inside
+     the strip: a small icon on the button's bottom-right corner, and the
+     ring over the button itself. */
+  & #library-button-badge {
+    &:not([downloading]) {
+      width: 14px !important;
+      height: 14px !important;
+      --zen-library-badge-x: 15px !important;
+      --zen-library-badge-y: 11px !important;
+    }
+    &[downloading] {
+      --zen-library-badge-x: 6px !important;
+      --zen-library-badge-y: 3px !important;
+    }
+  }
+
   /* Library (the icon left of the window buttons): Zen slides it in like
      a sidebar, fading the tab strip and pushing the page aside. Here it
      opens over the page instead, below the toolbars on the right, and
