@@ -2,6 +2,16 @@
 
 Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Microsoft Edge: horizontal tabs along the top instead of the vertical sidebar.
 
+![Zen with Edge-style tabs: the current tab joins the address bar row with curved feet](images/overview.png)
+
+**Split view** (two pages side by side) shows as one tab with a split icon. Top: you're on another tab, so the pair sits on a pill (the Hacker News tab is being hovered). Bottom: you're in the split, so the whole pair is the current tab.
+
+![Split view pair, from another tab and from inside the split](images/split-view.png)
+
+**The library** (Downloads, Media, Spaces, History…) opens over the page from the right, under its button:
+
+![Library panel open on Downloads, on the right side](images/library.png)
+
 - Edge-style tab strip: the current tab joins the page below it with rounded "feet". Other tabs get a rounded hover pill.
 - Drag tabs left and right to reorder them, with a drop marker. Dragging a tab out of the window shows a preview card.
 - Split view (two tabs in one window) is drawn as a single tab with a split icon and a divider.
