@@ -1,0 +1,1103 @@
+/* Edge-style horizontal tabs for Zen on Windows.
+   Written fresh for Zen 1.23.2b. Needs Settings > Look and Feel >
+   "Multiple toolbars", and compact mode off; in any other layout this
+   file does nothing, so Zen stays as it is.
+
+   Row 1: [Zen button] [tabs ...] [+]        [library] [_ [] X]
+   Row 2: [< > reload] [address bar ......................] [...]
+   Then the page.
+
+   Sizes follow Microsoft Edge's own window (read through Windows UI
+   Automation): 35px tab strip, ~213px tabs, 39x33 window buttons. */
+
+:root {
+  --edge-strip-height: 36px;
+  --edge-tab-height: 32px;
+  --edge-tab-width: 213px;
+  --edge-tab-min-width: 40px;
+  --edge-pinned-tab-width: 40px;
+  --edge-window-button-width: 39px;
+  /* space between the last tab and the + (clears the selected tab's
+     curved foot), and the room kept for the + at the end of the strip */
+  --edge-newtab-gap: var(--edge-pill-gap);
+  --edge-newtab-room: 44px;
+  /* One inset for the left and right edges of everything: the tab strip,
+     the address bar row and the page all line up with it */
+  --edge-inset: 8px;
+  --edge-page-gap: var(--edge-inset);
+  --edge-left-safe-zone: var(--edge-inset);
+  /* Edge colours: the tab strip is the window colour, and the address
+     bar row and the selected tab share one lighter tint, so the selected
+     tab reads as part of the toolbar. A tint (not a fixed colour) so it
+     works over any Zen theme. */
+  --edge-toolbar-bg: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.08));
+  /* --edge-strip-shade is set by the "Tab contrast" slider: how much darker
+     the tab strip is than the address bar row and the current tab */
+  --edge-hover-bg: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
+  /* top corners and curved feet share one radius (the average of the
+     earlier 10px and 5px) */
+  --edge-tab-radius: 7.5px;
+  /* the curved feet at the bottom of the selected tab */
+  --edge-tab-foot: var(--edge-tab-radius);
+  /* the even gap around a hovered tab's pill (and the + button) */
+  --edge-pill-gap: 3px;
+  /* corners of a hovered tab's pill and the + (the tab radius plus that gap) */
+  --edge-pill-radius: calc(var(--edge-tab-radius) + var(--edge-pill-gap));
+  /* tab strip + address bar row (Zen's address bar row is 38px) */
+  --edge-toolbars-height: calc(var(--edge-strip-height) + 38px);
+}
+
+/* Everything is scoped to the layout it was built for */
+:root:not([zen-single-toolbar="true"], [zen-compact-mode="true"], [inDOMFullscreen="true"], [customizing]) {
+
+  /* Toolbox on top instead of on the left */
+  & #browser {
+    flex-direction: column !important;
+  }
+  & #navigator-toolbox {
+    flex-direction: row !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: var(--edge-strip-height) !important;
+    min-height: var(--edge-strip-height) !important;
+    max-height: var(--edge-strip-height) !important;
+    /* the right end stays clear for the window buttons; the left end is
+       a small empty strip to grab and drag the window by */
+    padding: 0 calc(3 * var(--edge-window-button-width)) 0 var(--edge-left-safe-zone) !important;
+    margin: 0 !important;
+  }
+  & #zen-sidebar-splitter,
+  & #navigator-toolbox zen-sidebar-notification,
+  & #navigator-toolbox #notifications-toolbar,
+  & #navigator-toolbox #zen-library-download-list,
+  & #TabsToolbar-customization-target > toolbarspring,
+  & #zen-sidebar-foot-buttons > #zen-create-new-button {
+    display: none !important;
+  }
+  & #zen-sidebar-top-buttons {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: max-content !important;
+    height: auto !important;
+  }
+  & #titlebar,
+  & #TabsToolbar,
+  & #TabsToolbar > .toolbar-items,
+  & #TabsToolbar-customization-target {
+    flex-direction: row !important;
+    align-items: center !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 100% !important;
+  }
+  & #zen-sidebar-foot-buttons {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: auto !important;
+    margin-inline-start: 24px !important; /* room to drag the window */
+  }
+
+  /* The tab containers. Zen marks two of them orient="vertical", and
+     Firefox's built-in style for that beats any flex-direction here (and
+     userChrome.css can't reach inside them with ::part). So:
+     - #tabbrowser-tabs becomes a grid: essentials | tabs
+     - the two vertical scrollboxes are turned sideways with writing-mode,
+       which makes their "column" run left to right; their children are
+       turned back upright
+     - sideways boxes can't size their children, so widths come from the
+       tab area itself through container units (cqw) */
+  & #navigator-toolbox #tabbrowser-tabs {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) !important;
+    grid-template-rows: 100% !important;
+    gap: 0 !important;
+    align-items: center !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 100% !important;
+  }
+  & #zen-essentials {
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+  }
+  & #zen-tabs-wrapper {
+    container-type: inline-size !important;
+    min-width: 0 !important;
+    width: auto !important;
+    height: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+  & :is(#tabbrowser-arrowscrollbox, .workspace-arrowscrollbox) {
+    writing-mode: vertical-lr !important;
+    flex: none !important;
+    width: 100cqw !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    & > * {
+      writing-mode: horizontal-tb !important;
+    }
+  }
+  /* (scoped to the strip's own #tabbrowser-tabs, in the toolbox: the
+     library's Spaces cards hold copies of these containers inside a fake
+     #tabbrowser-tabs of their own, and must keep Zen's vertical layout) */
+  & #navigator-toolbox #tabbrowser-tabs :is(zen-workspace[active], .zen-workspace-tabs-section, .zen-essentials-container) {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  /* The strip minus room for the + button */
+  & #navigator-toolbox #tabbrowser-tabs zen-workspace[active] {
+    flex: none !important;
+    width: calc(100cqw - var(--edge-newtab-room)) !important;
+    /* Room the pinned tabs take, so the normal tabs get the rest */
+    --edge-pinned: 0;
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(1)) { --edge-pinned: 1; }
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(2)) { --edge-pinned: 2; }
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(3)) { --edge-pinned: 3; }
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(4)) { --edge-pinned: 4; }
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(5)) { --edge-pinned: 5; }
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(6)) { --edge-pinned: 6; }
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(7)) { --edge-pinned: 7; }
+    &:has(.zen-workspace-pinned-tabs-section > .tabbrowser-tab:nth-of-type(8)) { --edge-pinned: 8; }
+  }
+  & #navigator-toolbox #tabbrowser-tabs :is(zen-workspace:not([active]), .zen-current-workspace-indicator, .zen-workspace-empty-space, .pinned-tabs-container-separator, .zen-tab-group-start) {
+    display: none !important;
+  }
+  & #navigator-toolbox #tabbrowser-tabs :is(.zen-workspace-pinned-tabs-section, .zen-essentials-container) {
+    flex: none !important;
+    width: auto !important;
+  }
+  /* Normal tabs: shrink as more open, then scroll sideways
+     (Shift + mouse wheel) once they reach their minimum width */
+  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section {
+    flex: none !important;
+    /* the pinned area's real width comes from the script (it can hold
+       folders); without it, count pinned tabs */
+    width: calc(100cqw - var(--edge-newtab-room) - var(--edge-pinned-width, calc(var(--edge-pinned) * (var(--edge-pinned-tab-width) + 2px)))) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+    /* the last tab, or the last split view (its tabs sit in a group box) */
+    & > :nth-last-child(1 of .tabbrowser-tab:not([hidden]), tab-group:not([hidden])) {
+      anchor-name: --edge-last-tab;
+    }
+  }
+  /* The + button (Zen hides it) sits right after the last tab, like
+     Edge, held there with anchor positioning, and never past the end of
+     the tab area. position: fixed because in Zen's markup the + comes
+     before the tabs, and an anchor in the same box has to come first. */
+  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section {
+    anchor-name: --edge-tabs-box;
+  }
+  & #tabbrowser-arrowscrollbox-periphery {
+    display: flex !important;
+    /* the + is as tall as a tab's hover pill and centred on the tabs (which
+       start 4px below the strip's top), so it sits exactly where a hovered
+       tab's highlight would: 3px from the bottom, and 3px after the last tab */
+    align-items: center !important;
+    padding-top: calc(var(--edge-strip-height) - var(--edge-tab-height)) !important;
+    padding-bottom: 0 !important;
+    position: fixed !important;
+    top: anchor(--edge-tabs-box top, 0px) !important;
+    /* after the last tab; with no tabs open, at the start of the tab area */
+    left: min(calc(anchor(--edge-last-tab right, anchor(--edge-tabs-box left, 0px)) + var(--edge-newtab-gap)), calc(anchor(--edge-tabs-box right, 100vw) + var(--edge-newtab-gap))) !important;
+    z-index: 5 !important;
+    width: auto !important;
+    height: var(--edge-strip-height) !important;
+    margin: 0 !important;
+    padding-inline: 0 !important;
+    writing-mode: horizontal-tb !important;
+    /* a 26px square (a tab's hover pill height); its hover background is
+       drawn on the icon */
+    & > #tabs-newtab-button {
+      /* 26px box, 13px icon */
+      width: 26px !important;
+      min-width: 26px !important;
+      height: 26px !important;
+      min-height: 0 !important;
+      max-height: 26px !important;
+      align-self: center !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      justify-content: center !important;
+      align-items: center !important;
+      & > .toolbarbutton-icon {
+        width: 26px !important;
+        height: 26px !important;
+        min-height: 0 !important;
+        padding: 6.5px !important;
+        /* same corners as a hovered tab */
+        border-radius: var(--edge-pill-radius) !important;
+      }
+      & > .toolbarbutton-text {
+        display: none !important;
+      }
+    }
+  }
+
+  /* Tabs: shrink together as more open, like Edge */
+  & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab {
+    flex: 0 1 var(--edge-tab-width) !important;
+    width: var(--edge-tab-width) !important;
+    min-width: var(--edge-tab-min-width) !important;
+    max-width: var(--edge-tab-width) !important;
+    height: var(--edge-tab-height) !important;
+    min-height: var(--edge-tab-height) !important;
+    /* sit on the bottom of the strip, so the selected tab meets the
+       address bar row */
+    align-self: flex-end !important;
+    margin: 0 1px !important;
+    padding: 0 !important;
+    & .tab-stack,
+    & .tab-background {
+      margin: 0 !important;
+      min-height: 0 !important;
+      height: 100% !important;
+    }
+  }
+  /* Inside a tab: the icon and the x sit the same distance (10px) from the
+     tab's left and right edges. The x is a 12px glyph in a 24px button
+     (6px around it), shown on the current tab and on hover, like Edge. */
+  & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab:not([pinned], [zen-essential]) {
+    & .tab-content {
+      padding-inline: 10px 4px !important;
+    }
+    /* Optical alignment, measured from the drawn pixels: the text sat ~1px
+       below the favicon's centre and the speaker icon ~0.5px above it */
+    & .tab-label-container {
+      translate: 0 -0.6px !important;
+    }
+    & .tab-audio-button {
+      translate: 0 0.6px !important;
+    }
+    & .tab-close-button {
+      width: 24px !important;
+      height: 24px !important;
+      min-width: 24px !important;
+      padding: 6px !important;
+      margin: 0 !important;
+      border-radius: 4px !important;
+      box-sizing: border-box !important;
+      align-self: center !important;
+    }
+    &:is([selected], :hover) .tab-close-button {
+      visibility: visible !important;
+      display: flex !important;
+    }
+  }
+  /* While tabs are being closed with the mouse, the rest keep their width
+     so the next close button lands under the pointer (set by the script) */
+  & #navigator-toolbox #tabbrowser-tabs[edge-locked] .zen-workspace-normal-tabs-section > .tabbrowser-tab:not([pinned]) {
+    flex: 0 0 var(--edge-locked-tab-width) !important;
+    width: var(--edge-locked-tab-width) !important;
+    min-width: var(--edge-locked-tab-width) !important;
+    max-width: var(--edge-locked-tab-width) !important;
+  }
+
+  /* Edge colours. The address bar row and the page frame get the toolbar
+     tint; the selected tab gets the same tint with rounded top corners
+     and curved feet, so it flows into the row below. */
+  & #zen-appcontent-wrapper {
+    background: var(--edge-toolbar-bg) !important;
+  }
+  /* Tab contrast: the strip (top section) darkens; the current tab and the
+     address bar row don't. The darkening is three pieces drawn behind the
+     tabs around the current tab: left of it, right of it, and above it,
+     placed from the tab with anchor positioning. Each leaves the tab's
+     exact shape (rounded top corners, curved feet) undarkened, so the tab
+     still matches the address bar row. */
+  & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab[selected]:not([zen-essential], [drag-image]) {
+    anchor-name: --edge-current-tab;
+  }
+  /* (an element keeps one anchor-name, so when the current tab is also the
+     last one it needs both: the + is placed after --edge-last-tab) */
+  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section > .tabbrowser-tab[selected]:nth-last-child(1 of .tabbrowser-tab:not([hidden])):not([zen-essential], [drag-image]) {
+    anchor-name: --edge-last-tab, --edge-current-tab;
+  }
+  & #navigator-toolbox::before,
+  & #navigator-toolbox::after,
+  & #titlebar::before {
+    content: "" !important;
+    display: block !important;
+    position: fixed !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: rgba(0, 0, 0, var(--edge-strip-shade, 0)) !important;
+    top: anchor(--edge-tabs-box top, 0px) !important;
+    bottom: anchor(--edge-tabs-box bottom, 100vh) !important;
+    mask-repeat: no-repeat !important;
+    /* (no -moz-window-dragging here: these cover the strip, and marking them
+       no-drag stopped the window being dragged by it) */
+  }
+  /* left of the current tab, minus the left foot's solid part */
+  & #navigator-toolbox::before {
+    left: 0 !important;
+    right: anchor(--edge-current-tab left, 0px) !important;
+    mask-image:
+      linear-gradient(black, black),
+      linear-gradient(black, black),
+      radial-gradient(circle at 0 0, black calc(var(--edge-tab-foot) - 0.5px), transparent var(--edge-tab-foot)) !important;
+    mask-size:
+      100% calc(100% - var(--edge-tab-foot)),
+      calc(100% - var(--edge-tab-foot)) var(--edge-tab-foot),
+      var(--edge-tab-foot) var(--edge-tab-foot) !important;
+    mask-position: top left, bottom left, bottom right !important;
+  }
+  /* right of the current tab, minus the right foot's solid part */
+  & #navigator-toolbox::after {
+    left: anchor(--edge-current-tab right, 100vw) !important;
+    right: 0 !important;
+    mask-image:
+      linear-gradient(black, black),
+      linear-gradient(black, black),
+      radial-gradient(circle at 100% 0, black calc(var(--edge-tab-foot) - 0.5px), transparent var(--edge-tab-foot)) !important;
+    mask-size:
+      100% calc(100% - var(--edge-tab-foot)),
+      calc(100% - var(--edge-tab-foot)) var(--edge-tab-foot),
+      var(--edge-tab-foot) var(--edge-tab-foot) !important;
+    mask-position: top left, bottom right, bottom left !important;
+  }
+  /* above the current tab, including the corners outside its rounding */
+  & #titlebar::before {
+    left: anchor(--edge-current-tab left, 100vw) !important;
+    right: anchor(--edge-current-tab right, 0px) !important;
+    bottom: calc(anchor(--edge-current-tab top, 100vh) - var(--edge-tab-radius)) !important;
+    mask-image:
+      linear-gradient(black, black),
+      radial-gradient(circle at 100% 100%, transparent calc(var(--edge-tab-radius) - 0.5px), black var(--edge-tab-radius)),
+      radial-gradient(circle at 0 100%, transparent calc(var(--edge-tab-radius) - 0.5px), black var(--edge-tab-radius)) !important;
+    mask-size:
+      100% calc(100% - var(--edge-tab-radius)),
+      var(--edge-tab-radius) var(--edge-tab-radius),
+      var(--edge-tab-radius) var(--edge-tab-radius) !important;
+    mask-position: top left, bottom left, bottom right !important;
+  }
+  /* (not the copy Zen makes as the picture under the mouse while dragging) */
+  & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab:not([zen-essential], [drag-image]) {
+    & .tab-background {
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+      border: none !important;
+      border-radius: var(--edge-tab-radius) !important;
+      opacity: 1 !important;
+    }
+    &:not([selected], [multiselected]):hover .tab-background {
+      background: var(--edge-hover-bg) !important;
+      /* Edge's hover is a floating pill, centred on the tab, that doesn't
+         touch the toolbar. It keeps the same gap (--edge-pill-gap) from the
+         strip's bottom and from the current tab beside it. */
+      height: calc(100% - 2 * var(--edge-pill-gap)) !important;
+      margin-block: var(--edge-pill-gap) !important;
+      /* (the tabs' own 1px margins make up the rest of the side gap) */
+      margin-inline: calc(var(--edge-pill-gap) - 2px) !important;
+      width: calc(100% - 2 * (var(--edge-pill-gap) - 2px)) !important;
+      border-radius: var(--edge-pill-radius) !important;
+    }
+    &:is([selected], [multiselected]) {
+      z-index: 1 !important;
+      & .tab-stack,
+      & .tab-background {
+        overflow: visible !important;
+      }
+      & .tab-background {
+        position: relative !important;
+        background: var(--edge-toolbar-bg) !important;
+        border-radius: var(--edge-tab-radius) var(--edge-tab-radius) 0 0 !important;
+        /* plain round corners: Zen's squircle corners didn't match the round
+           cut-out in the strip's darkening, leaving a thin second curve */
+        corner-shape: round !important;
+      }
+      /* the curved feet: a square of tint with a round bite out of it */
+      & .tab-stack {
+        position: relative !important;
+        &::before,
+        &::after {
+          content: "" !important;
+          display: block !important;
+          position: absolute !important;
+          bottom: 0 !important;
+          width: var(--edge-tab-foot) !important;
+          height: var(--edge-tab-foot) !important;
+          pointer-events: none !important;
+          }
+        &::before {
+          left: calc(-1 * var(--edge-tab-foot)) !important;
+          background: radial-gradient(circle at 0 0, transparent calc(var(--edge-tab-foot) - 0.5px), var(--edge-toolbar-bg) var(--edge-tab-foot)) !important;
+        }
+        &::after {
+          right: calc(-1 * var(--edge-tab-foot)) !important;
+          background: radial-gradient(circle at 100% 0, transparent calc(var(--edge-tab-foot) - 0.5px), var(--edge-toolbar-bg) var(--edge-tab-foot)) !important;
+        }
+      }
+    }
+  }
+  /* Room for the first tab's left foot */
+  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section {
+    padding-inline-start: var(--edge-tab-foot) !important;
+  }
+  /* Essentials (Zen's favourites): small icon tiles at the start of the
+     strip. Zen's box for them is sized for the sidebar (fixed width, no
+     height), so size it to its tiles here. */
+  & #zen-essentials {
+    display: flex !important;
+    align-items: flex-end !important;
+    width: max-content !important;
+    max-width: none !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    contain: none !important;
+  }
+  & #navigator-toolbox #tabbrowser-tabs .zen-essentials-container {
+    /* Zen positions it absolutely, so it took no room in the strip */
+    position: relative !important;
+    width: max-content !important;
+    min-width: 0 !important;
+    align-items: flex-end !important;
+    height: 100% !important;
+    gap: 2px !important;
+    padding-inline-end: 6px !important;
+    & .tabbrowser-tab {
+      align-self: flex-end !important;
+      height: var(--edge-tab-height) !important;
+      min-height: var(--edge-tab-height) !important;
+    }
+  }
+
+  /* Media controls (shown by Zen while something plays): Zen lays them out
+     as a card for the bottom of its sidebar; here they're a compact group
+     in the strip, left of the library icon: previous, play/pause, next,
+     mute. Title and progress bar are left out (no room). */
+  & #zen-media-controls-toolbar:not([hidden]) {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex: none !important;
+    /* Zen makes it a size container, which gives it no width of its own */
+    container-type: normal !important;
+    width: max-content !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    margin: 0 4px !important;
+    padding: 0 !important;
+    & > .zen-media-card {
+      display: flex !important;
+      align-items: center !important;
+      position: static !important;
+      transform: none !important;
+      translate: none !important;
+      opacity: 1 !important;
+      width: auto !important;
+      min-width: 0 !important;
+      height: 28px !important;
+      margin: 0 !important;
+      padding: 0 2px !important;
+      border-radius: 8px !important;
+      background: var(--edge-hover-bg) !important;
+      box-shadow: none !important;
+    }
+    /* one card at a time (Zen stacks extra ones for its peek animation) */
+    & > .zen-media-card ~ .zen-media-card {
+      display: none !important;
+    }
+    & .zen-media-main-vbox,
+    & .zen-media-main-vbox > vbox {
+      display: flex !important;
+      width: auto !important;
+      min-width: 0 !important;
+      height: auto !important;
+    }
+    & .zen-media-info-container,
+    & .zen-media-progress-hbox,
+    & .zen-media-notes {
+      display: none !important;
+    }
+    & .zen-media-controls-hbox,
+    & .zen-media-playback-buttons {
+      /* Zen makes the row a size container, which gives it no width */
+      container-type: normal !important;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      width: auto !important;
+      gap: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    & .zen-media-controls-hbox toolbarbutton {
+      width: 26px !important;
+      height: 26px !important;
+      min-width: 26px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      & > .toolbarbutton-icon {
+        width: 26px !important;
+        height: 26px !important;
+        padding: 6px !important;
+        border-radius: 6px !important;
+      }
+    }
+  }
+
+  /* Folders: the folder chip first, then its tabs, in the same row */
+  & #navigator-toolbox #tabbrowser-tabs zen-folder {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    flex: none !important;
+    height: 100% !important;
+    width: auto !important;
+    & > .tab-group-label-container {
+      align-self: flex-end !important;
+      width: auto !important;
+      min-width: 32px !important;
+      height: var(--edge-tab-height) !important;
+      padding: 0 8px 0 4px !important;
+      margin: 0 !important;
+    }
+    & > .tab-group-container {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: flex-end !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      transform: none !important;
+    }
+    /* collapsed: keep only the open tab, like Zen does in the sidebar */
+    &[collapsed] > .tab-group-container > .tabbrowser-tab:not([selected]) {
+      display: none !important;
+    }
+  }
+
+  /* Empty essentials area: Zen keeps ~20px for it; take that back */
+  & #navigator-toolbox #tabbrowser-tabs:not(:has(.zen-essentials-container > .tabbrowser-tab:not([hidden]))) {
+    grid-template-columns: 0 minmax(0, 1fr) !important;
+  }
+  & #zen-essentials:not(:has(.tabbrowser-tab:not([hidden]))) {
+    width: 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  /* When the tabs are the first thing in the strip (no buttons, essentials
+     or pinned tabs before them), the first tab lines up with the back
+     button below, and its foot sits in the margin */
+  & #navigator-toolbox:not(:has(#zen-sidebar-top-buttons-customization-target > :is(toolbarbutton, toolbaritem):not([hidden]))):not(:has(.zen-essentials-container > .tabbrowser-tab:not([hidden]))):not(:has(zen-workspace[active] .zen-workspace-pinned-tabs-section > .tabbrowser-tab:not([hidden]))) {
+    padding-inline-start: calc(var(--edge-inset) - var(--edge-tab-foot)) !important;
+  }
+  /* A tab being dragged slides along the strip (moved by the script);
+     the mouse goes through it to the tabs underneath */
+  & .tabbrowser-tab[edge-sliding] {
+    z-index: 3 !important;
+    & .tab-stack {
+      pointer-events: none !important;
+    }
+  }
+  /* Thin separators between unselected tabs, like Edge */
+  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section > .tabbrowser-tab {
+    position: relative !important;
+  }
+  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section > .tabbrowser-tab:not([selected], :hover, [zen-empty-tab], [hidden]) + .tabbrowser-tab:not([selected], :hover)::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1px;
+    top: 30%;
+    height: 40%;
+    border-inline-start: 1px solid light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.18));
+  }
+
+  /* Split view (two pages side by side): Zen puts the pair of tabs in a
+     group box with its own lighter, rounder look. Like Edge's split
+     screen, the pair is shown as one tab holding both pages, with a small
+     split icon in front and a thin divider between them. While you're in
+     the split, the whole pair is the current tab (tint, rounded top,
+     curved feet; the strip's contrast shading goes round all of it) and
+     your page's title is the bright one. Otherwise it sits on one pill
+     (stronger on hover) with the tabs' 7.5px corners. No colours of its
+     own: everything comes from the theme, as for single tabs. (Designed
+     in Figma: "Zen Edge tabs: split view markers", page "Split view v2",
+     option 3. #navigator-toolbox #tabbrowser-tabs so these outrank the
+     single tab rules, and skip the library's copies.) */
+  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section > tab-group[split-view-group] {
+    position: relative !important;
+    display: flex !important;
+    flex: 0 1 calc(2 * var(--edge-tab-width)) !important;
+    min-width: calc(2 * var(--edge-tab-min-width)) !important;
+    max-width: calc(2 * var(--edge-tab-width)) !important;
+    height: var(--edge-tab-height) !important;
+    align-self: flex-end !important;
+    margin: 0 1px !important;
+    padding: 0 !important;
+    & > .tab-group-label-container {
+      display: none !important;
+    }
+    & > .tab-group-container {
+      flex: 1 !important;
+      height: 100% !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+      border-radius: var(--edge-tab-radius) var(--edge-tab-radius) 0 0 !important;
+      corner-shape: round !important;
+      overflow: visible !important;
+      position: relative !important;
+      scale: none !important;
+      isolation: isolate !important;
+      & > .tabbrowser-tab {
+        flex: 1 1 0 !important;
+        width: auto !important;
+        min-width: var(--edge-tab-min-width) !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        /* the pair draws the background, not its pages */
+        & .tab-background {
+          background: transparent !important;
+          box-shadow: none !important;
+          outline: none !important;
+        }
+        &[selected] {
+          anchor-name: none !important;
+          & .tab-stack::before,
+          & .tab-stack::after {
+            display: none !important;
+          }
+        }
+        /* the thin divider between the two pages */
+        &:not(:last-of-type)::after {
+          display: block !important;
+          content: "" !important;
+          position: absolute !important;
+          inset-inline-end: 0 !important;
+          left: auto !important;
+          top: 30% !important;
+          width: 0 !important;
+          height: 40% !important;
+          transform: none !important;
+          background: none !important;
+          border-inline-end: 1px solid light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.18)) !important;
+        }
+      }
+      /* the split icon, before the first page (in the tab's text colour;
+         of-type: Zen puts a hidden marker element before the tabs) */
+      & > .tabbrowser-tab:first-of-type .tab-content::before {
+        content: "" !important;
+        display: block !important;
+        flex: none !important;
+        width: 12px !important;
+        height: 12px !important;
+        margin-inline-end: 6px !important;
+        background-color: currentColor !important;
+        opacity: 0.6 !important;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='0.75' y='1.75' width='10.5' height='8.5' rx='2' fill='none' stroke='black' stroke-width='1.2'/%3E%3Cline x1='6' y1='2' x2='6' y2='10' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") center / 12px 12px no-repeat !important;
+      }
+    }
+    /* elsewhere: the pair always sits on a pill (the hover pill's place,
+       with the tab's corner radius), a little stronger on hover */
+    &:not(:has(.tabbrowser-tab[selected])) > .tab-group-container::before {
+      content: "" !important;
+      display: block !important;
+      position: absolute !important;
+      /* top: just below the other tabs' tops (1px); bottom: the usual gap
+         above the address bar row */
+      inset: 1px calc(var(--edge-pill-gap) - 2px) var(--edge-pill-gap) !important;
+      z-index: -1 !important;
+      border-radius: var(--edge-tab-foot) !important;
+      corner-shape: round !important;
+      background: var(--edge-hover-bg) !important;
+      pointer-events: none !important;
+    }
+    &:not(:has(.tabbrowser-tab[selected])):hover > .tab-group-container::before {
+      background: linear-gradient(var(--edge-hover-bg), var(--edge-hover-bg)), var(--edge-hover-bg) !important;
+    }
+    /* you're in the split: the pair is the current tab */
+    &:has(.tabbrowser-tab[selected]) > .tab-group-container {
+      anchor-name: --edge-current-tab;
+      background: var(--edge-toolbar-bg) !important;
+      z-index: 1 !important;
+      /* the curved feet, as on a single current tab */
+      &::before,
+      &::after {
+        content: "" !important;
+        display: block !important;
+        position: absolute !important;
+        bottom: 0 !important;
+        width: var(--edge-tab-foot) !important;
+        height: var(--edge-tab-foot) !important;
+        pointer-events: none !important;
+      }
+      &::before {
+        left: calc(-1 * var(--edge-tab-foot)) !important;
+        background: radial-gradient(circle at 0 0, transparent calc(var(--edge-tab-foot) - 0.5px), var(--edge-toolbar-bg) var(--edge-tab-foot)) !important;
+      }
+      &::after {
+        right: calc(-1 * var(--edge-tab-foot)) !important;
+        background: radial-gradient(circle at 100% 0, transparent calc(var(--edge-tab-foot) - 0.5px), var(--edge-toolbar-bg) var(--edge-tab-foot)) !important;
+      }
+    }
+  }
+  /* pinned tabs and essentials are icon-only */
+  & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab:is([pinned], [zen-essential]) {
+    flex: none !important;
+    width: var(--edge-pinned-tab-width) !important;
+    min-width: var(--edge-pinned-tab-width) !important;
+    & .tab-label-container,
+    & .tab-close-button {
+      display: none !important;
+    }
+  }
+
+  /* Window buttons: Zen puts them at the end of the address bar row;
+     Edge has them at the top right of the tab strip */
+  & #nav-bar > .titlebar-buttonbox-container {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    height: var(--edge-strip-height) !important;
+    z-index: 10 !important;
+    & .titlebar-button {
+      width: var(--edge-window-button-width) !important;
+      padding-inline: 0 !important;
+      justify-content: center !important;
+    }
+  }
+
+  /* Edge's address bar starts right after reload and fills the row */
+  & #nav-bar toolbarspring {
+    display: none !important;
+  }
+  /* Same left/right inset as the tab strip and the page */
+  & #nav-bar {
+    padding-inline: var(--edge-inset) !important;
+  }
+  & #nav-bar #urlbar-container {
+    flex: 1 1 auto !important;
+    max-width: none !important;
+    margin-inline-start: 4px !important;
+  }
+
+  /* Address bar clicked (dropdown in place, not Zen's floating box):
+     Firefox lifts it to the top of the window, which here is the tab
+     strip, so move it down by the strip's height (+6px: Firefox opens it
+     slightly above its row, which would still cover the tabs' bottom) */
+  & #urlbar[breakout-extend]:not([zen-floating-urlbar="true"]) {
+    margin-block-start: calc(var(--edge-strip-height) + 6px) !important;
+  }
+
+  /* Page fills the rest of the window, with the same gap on the left,
+     right and bottom (Zen leaves none on the side its sidebar was on) */
+  & #zen-appcontent-wrapper {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-height: 0 !important;
+  }
+  & #zen-tabbox-wrapper {
+    margin: 0 var(--edge-page-gap) var(--edge-page-gap) !important;
+  }
+
+  /* Drag the window by any empty part of the tab strip, like Edge;
+     tabs and buttons stay clickable */
+  /* (inside #navigator-toolbox only: the library's Spaces cards copy some
+     of these, and must stay clickable) */
+  & :is(#navigator-toolbox, #navigator-toolbox :is(#titlebar, #TabsToolbar, #TabsToolbar > .toolbar-items,
+        #TabsToolbar-customization-target, #tabbrowser-tabs, #zen-tabs-wrapper,
+        #tabbrowser-arrowscrollbox, .workspace-arrowscrollbox, zen-workspace,
+        .zen-workspace-tabs-section, #zen-sidebar-top-buttons, #zen-sidebar-foot-buttons)) {
+    -moz-window-dragging: drag !important;
+  }
+  & #navigator-toolbox :is(.tabbrowser-tab, toolbarbutton, toolbaritem, zen-folder) {
+    -moz-window-dragging: no-drag !important;
+  }
+
+  /* Library (the icon left of the window buttons): Zen slides it in like
+     a sidebar, fading the tab strip and pushing the page aside. Here it
+     opens over the page instead, below the toolbars on the right, and
+     nothing else moves. */
+  &:has(zen-library[open]) {
+    & #navigator-toolbox {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    & #zen-appcontent-wrapper {
+      transform: none !important;
+    }
+  }
+  /* On the right, under the library icon, like Edge's sidebar. Zen slides
+     it in from the left (a transform its script sets as it opens); the box
+     is mirrored so that slide comes from the right, and its contents are
+     mirrored back. The rail sits on the outer edge, as in Zen's own
+     right-side layout. */
+  & zen-library {
+    top: var(--edge-toolbars-height) !important;
+    bottom: var(--edge-page-gap) !important;
+    left: auto !important;
+    right: var(--edge-page-gap) !important;
+    scale: -1 1 !important;
+    height: auto !important;
+    border-radius: var(--edge-pill-radius) !important;
+    overflow: hidden !important;
+    /* Zen leaves it see-through (the sidebar used to sit behind it);
+       over a page it needs its own background: Zen's window colour */
+    background: var(--zen-main-browser-background-toolbar, var(--zen-main-browser-background)) !important;
+    box-shadow: 0 0 0 1px light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.08)),
+                0 8px 24px rgba(0, 0, 0, 0.3) !important;
+    /* one corner radius inside it, the tabs' (search box, Filter, chips) */
+    --zen-library-radius: var(--edge-tab-radius) !important;
+    & #zen-library-panel {
+      scale: -1 1 !important;
+      flex-direction: row-reverse !important;
+    }
+    & #zen-library-footer {
+      flex-direction: row-reverse !important;
+      & toolbarbutton:first-child {
+        rotate: 180deg !important;
+      }
+    }
+  }
+  /* Its rail (Media, Downloads, ...): items from the top, not spread
+     down the middle; a flat rail with a thin divider instead of Zen's
+     light gradient band */
+  & #zen-library-side {
+    justify-content: flex-start !important;
+    min-width: 96px !important;
+    background: none !important;
+    box-shadow: none !important;
+    /* (the rail is on the right, so its divider is on its left) */
+    border-inline-start: 1px solid color-mix(in srgb, currentColor 8%, transparent) !important;
+    & #zen-library-footer {
+      margin-top: auto !important;
+    }
+  }
+  & .zen-library-tab {
+    margin: 4px 8px !important;
+    padding: 12px 0 10px !important;
+    font-weight: 500 !important;
+    font-size: 12px !important;
+    gap: 6px !important;
+    &::before {
+      border-radius: var(--edge-tab-radius) !important;
+      corner-shape: round !important;
+    }
+    &:first-child {
+      margin-top: 8px !important;
+    }
+  }
+  /* Search box and Filter: a tab's height, lined up with the rows below */
+  & .zen-library-search-top {
+    padding: 10px 10px 8px !important;
+  }
+  & :is(.zen-library-search-box, .zen-library-filter-button) {
+    height: var(--edge-tab-height) !important;
+    padding-inline: 10px !important;
+    corner-shape: round !important;
+  }
+  & :is(.zen-library-filter-done, .zen-library-filter-chip) {
+    corner-shape: round !important;
+  }
+  /* Rows: tab corners, the tabs' hover, a little tighter */
+  & .zen-library-row {
+    gap: 12px !important;
+    padding: 8px 10px !important;
+    border-radius: var(--edge-tab-radius) !important;
+    corner-shape: round !important;
+    &:hover {
+      background: var(--edge-hover-bg) !important;
+    }
+  }
+  & .zen-library-group h3 {
+    margin: 12px 10px 4px !important;
+  }
+  & .zen-library-media-item {
+    border-radius: var(--edge-tab-radius) !important;
+    corner-shape: round !important;
+  }
+  /* Media's placeholder tiles: Zen's tile mask, with corners that come
+     out at 7.5px (the mask is drawn 150/122 bigger: 6.1 x 1.23) */
+  & .zen-library-media-skeleton::before {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 122 122'%3E%3Crect x='6' y='6' width='110' height='110' rx='6.1'/%3E%3C/svg%3E") !important;
+  }
+  /* Media's sign-up card and the Spaces cards: big containers, so the
+     panel's own 10.5px; the card's button a tab's 7.5px */
+  & :is(.zen-library-media-opt-in, .zen-library-space, .zen-library-space::before) {
+    border-radius: var(--edge-pill-radius) !important;
+    corner-shape: round !important;
+  }
+  & .zen-library-media-opt-in-button {
+    border-radius: var(--edge-tab-radius) !important;
+    corner-shape: round !important;
+  }
+  & .zen-library-row-title {
+    font-size: 13px !important;
+    font-weight: 400 !important;
+  }
+  & zen-library-downloads-section .zen-library-row-icon:not([preview]) {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  /* A file that's been moved or deleted: the system's plain file icon,
+     greyed, instead of Zen's blank square */
+  & .zen-library-row[missing] .zen-library-row-icon {
+    content: url("moz-icon://.unknown?size=32") !important;
+    background: none !important;
+    filter: grayscale(1) !important;
+  }
+}
+
+/* Darkness slider (one of the sliders the script adds to Zen's theme
+   picker; the other, Tab contrast, sets --edge-tint above): dims Zen's
+   theme background, the colour behind the tabs and toolbars. 0 = Zen's
+   own colours. */
+#zen-browser-background {
+  /* themes with colours: dim the colours */
+  filter: brightness(calc(1 - var(--edge-darkness, 0))) !important;
+  /* the default theme is mostly see-through (Windows' backdrop shows
+     through); black underneath darkens that */
+  background-color: rgba(0, 0, 0, var(--edge-darkness, 0)) !important;
+}
+.edge-slider-row {
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px 2px;
+  & > label {
+    margin: 0;
+    opacity: 0.8;
+    min-width: 64px;
+  }
+  & > input {
+    flex: 1;
+    accent-color: light-dark(#333, #ddd);
+  }
+}
+
+/* The card shown while a tab is dragged out of the window to open in a
+   new one (the script's tear-off card, used as the drag picture): the
+   tab's icon and title over a snapshot of the page. Kept off screen. */
+#edge-tearoff-holder {
+  position: fixed;
+  top: -9999px;
+  left: 0;
+  pointer-events: none;
+}
+/* the card's wide margin (its width is set by the script): painted at 1%,
+   invisible, so Windows fades the picture out in the margin, not the card */
+.edge-tearoff-picture {
+  background: rgba(0, 0, 0, 0.01);
+}
+.edge-tearoff-card {
+  width: 260px;
+  border: 2px solid light-dark(rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.55));
+  border-radius: 10px;
+  overflow: hidden;
+  background: light-dark(#f3f3f3, #2c2c2c);
+  color: light-dark(#1b1b1b, #f0f0f0);
+  font: menu;
+  font-size: 12px;
+}
+.edge-tearoff-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding-inline: 10px;
+  & > img {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  & > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+.edge-tearoff-card > canvas {
+  display: block;
+  width: 260px;
+  height: 146px;
+}
+
+/* Windows a tab was torn off into ("unsynced" windows): Zen tints them
+   navy; use your main window's theme colours instead (the script copies
+   them into --edge-copied-*; without the script this does nothing) */
+:root[zen-unsynced-window="true"] {
+  --zen-primary-color: var(--edge-copied-primary) !important;
+  & :is(#zen-browser-background, #zen-toolbar-background) {
+    --zen-main-browser-background: var(--edge-copied-bg) !important;
+    --zen-main-browser-background-toolbar: var(--edge-copied-toolbar-bg) !important;
+  }
+}
+
+/* Home screen picture (chosen in the theme picker, set by the script):
+   shown on Zen's empty screen, i.e. while its empty start tab is the
+   selected one (no tabs open, or a fresh new tab) */
+:root:has(#tabbrowser-tabs .tabbrowser-tab[zen-empty-tab][selected]) #tabbrowser-tabpanels > .browserSidebarContainer.deck-selected {
+  background-image: var(--edge-home-image, none) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
+.edge-slider-row > .edge-home-status {
+  min-width: 0 !important;
+  flex: 1;
+  opacity: 0.6;
+}
+.edge-slider-row > button {
+  min-width: 0;
+  margin: 0;
+}
+
+/* Home picture on new tab pages (and over the page behind Zen's floating
+   new-tab search, if that's ever used): a layer over the page area */
+#zen-tabbox-wrapper {
+  position: relative !important;
+}
+#zen-tabbox-wrapper::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+  border-radius: 5px !important;
+  background-image: var(--edge-home-image, none) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  opacity: 0 !important;
+  transition: opacity 0.18s ease !important;
+}
+:root:has(#urlbar[zen-newtab][breakout-extend]) #zen-tabbox-wrapper::after,
+:root[edge-home-page] #zen-tabbox-wrapper::after {
+  opacity: 1 !important;
+}
+/* (edge-home-page: a new tab page is showing; "+" opens a real new tab,
+   which shows the home picture like the startup screen. Set by the script.) */
+
+/* Bookmarks bar only on the start page: Firefox's "Only show on New Tab"
+   covers new tab pages; this adds Zen's no-tabs start screen (which is
+   technically a blank page, so Firefox doesn't count it) */
+:root:has(#tabbrowser-tabs .tabbrowser-tab[zen-empty-tab][selected]) #PersonalToolbar[collapsed] {
+  visibility: visible !important;
+  min-height: var(--bookmarks-toolbar-height, 30px) !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}

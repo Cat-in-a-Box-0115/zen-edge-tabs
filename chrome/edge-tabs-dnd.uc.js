@@ -1,0 +1,755 @@
+// Edge-style tabs: the parts of the Edge layout that need a script.
+// Dragging tabs left to right (1-3 below), keeping tab widths while
+// closing tabs (4), and placing Zen's theme picker (5).
+//
+// Zen's drag code assumes its tab list is vertical: it decides "drop
+// before or after this tab" from the mouse's up/down position and draws a
+// horizontal line as the drop marker. With the horizontal tab strip from
+// userChrome.css, that makes dragging tabs unpredictable. This patches
+// only the drag code, and only while that layout is on screen: before or
+// after comes from the left/right half of the tab, the marker becomes a
+// vertical line at the tab's edge, and Zen's drag animation runs on the
+// left/right axis. Anything else, or any other layout, is left to Zen.
+//
+// Loaded into each browser window by the loader in Zen's install folder
+// (see config.js); lives in the profile's chrome folder.
+
+(function () {
+  "use strict";
+
+  if (window.location.href !== "chrome://browser/content/browser.xhtml") {
+    return;
+  }
+
+  // The horizontal layout is on screen when userChrome.css has turned the
+  // window into a column (tabs above the page). That stays false in
+  // "Single toolbar", compact mode, customize mode and fullscreen.
+  const horizontal = () =>
+    getComputedStyle(document.getElementById("browser")).flexDirection === "column";
+
+  function patch() {
+    const tabs = gBrowser.tabContainer;
+    const dnd = tabs.tabDragAndDrop;
+    if (!dnd || dnd.__edgeTabsPatched) {
+      return;
+    }
+    dnd.__edgeTabsPatched = true;
+
+    // 1) Zen's drag animation reads tabs.verticalMode to pick its axis.
+    //    Report "not vertical" while a drag event is being handled.
+    let inDrag = 0;
+    let proto = Object.getPrototypeOf(tabs);
+    let desc = null;
+    while (proto && !(desc = Object.getOwnPropertyDescriptor(proto, "verticalMode"))) {
+      proto = Object.getPrototypeOf(proto);
+    }
+    if (desc?.get) {
+      const originalGet = desc.get;
+      Object.defineProperty(tabs, "verticalMode", {
+        configurable: true,
+        get() {
+          return inDrag > 0 && horizontal() ? false : originalGet.call(this);
+        },
+      });
+    }
+    // (handle_dragend too: it decides whether a dropped tab tears off into
+    // a new window. On the vertical axis, a drop anywhere in the window
+    // didn't count; on the horizontal one, dropping a little below the
+    // strip does, like Edge.)
+    for (const name of ["handle_dragover", "handle_drop", "_animateTabMove", "handle_dragend"]) {
+      const original = dnd[name];
+      if (typeof original !== "function") {
+        continue;
+      }
+      dnd[name] = function (event, ...rest) {
+        inDrag++;
+        try {
+          if (name === "_animateTabMove") {
+            event = pastTheEnd(event);
+          }
+          return original.call(this, event, ...rest);
+        } finally {
+          inDrag--;
+          if (name === "_animateTabMove") {
+            slideDraggedTabs(event);
+          }
+        }
+      };
+    }
+
+    // 1b) Like Edge, a dragged tab slides along the strip under the mouse
+    //     (left/right only) instead of a free-floating picture of it. The
+    //     picture is made invisible at drag start; the real tab moves.
+    let blankImage = null;
+    const originalStart = dnd.startTabDrag;
+    if (typeof originalStart === "function") {
+      dnd.startTabDrag = function (event, tab, ...rest) {
+        const result = originalStart.call(this, event, tab, ...rest);
+        if (horizontal() && !tab.hasAttribute("zen-essential") && !tab.pinned) {
+          if (!blankImage) {
+            blankImage = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+            blankImage.width = blankImage.height = 1;
+          }
+          try {
+            event.dataTransfer.setDragImage(blankImage, 0, 0);
+            // Zen puts its own picture back when the drag re-enters the window
+            this.originalDragImageArgs = [blankImage, 0, 0];
+          } catch (e) {
+            console.error(e);
+          }
+          // where in the tab it was grabbed: the card is held at that spot
+          const r = window.windowUtils.getBoundsWithoutFlushing(tab);
+          preview.prepare(tab, event.clientX - r.left);
+        }
+        return result;
+      };
+    }
+
+    // 1c) During the drag Zen swaps the picture: out of the window for a
+    //     page snapshot (which Windows fades into a grey smudge), and over
+    //     the page's edges for its split-view card (which then stays when
+    //     the pointer leaves the window). For these drags, out of the window
+    //     shows our tear-off card instead (below) and every other swap stays
+    //     blank. (Zen's handlers do other work too, so only the picture
+    //     changes.)
+    const preview = tearOffPreview();
+    const originalUpdate = DataTransfer.prototype.updateDragImage;
+    if (typeof originalUpdate === "function") {
+      DataTransfer.prototype.updateDragImage = function (image, ...rest) {
+        if (!preview.active) {
+          return originalUpdate.call(this, image, ...rest);
+        }
+        if (image && image === dnd._browserDragImageWrapper) {
+          return originalUpdate.call(this, preview.picture, preview.grab.x, preview.grab.y);
+        }
+        return originalUpdate.call(this, blankImage, 0, 0);
+      };
+    }
+    const sliding = new Set();
+    function slideDraggedTabs(event) {
+      const tab = event.dataTransfer?.mozGetDataAt?.(TAB_DROP_TYPE, 0);
+      const data = tab?._dragData;
+      if (!horizontal() || !data || tab.pinned || tab.hasAttribute("zen-essential")) {
+        return;
+      }
+      const shift = Number.isFinite(data.translatePos) ? data.translatePos : 0;
+      // Move the tab's insides, not the tab: Zen measures the tab itself
+      // to work out where it would drop.
+      for (const moving of data.movingTabs || [tab]) {
+        moving.querySelector(".tab-stack")?.style.setProperty("translate", `${shift}px 0`);
+        moving.setAttribute("edge-sliding", "");
+        sliding.add(moving);
+      }
+    }
+    const stopSliding = () => {
+      for (const tab of sliding) {
+        tab.querySelector(".tab-stack")?.style.removeProperty("translate");
+        tab.removeAttribute("edge-sliding");
+      }
+      sliding.clear();
+    };
+    for (const name of ["handle_drop", "handle_dragend", "handle_dragleave"]) {
+      const original = dnd[name];
+      if (typeof original !== "function") {
+        continue;
+      }
+      dnd[name] = function (event, ...rest) {
+        // dragleave fires when moving between tabs too; only stop once the
+        // pointer has really left the tab strip
+        if (name !== "handle_dragleave" || !document.getElementById("navigator-toolbox").contains(event.relatedTarget)) {
+          if (name !== "handle_dragleave" || !event.relatedTarget) {
+            stopSliding();
+          }
+        }
+        return original.call(this, event, ...rest);
+      };
+    }
+    window.addEventListener("dragend", stopSliding, true);
+    // A drag cancelled with Esc can leave the dragged tab "pressed" (the
+    // button release never reaches it): Zen shrinks pressed tabs, and a
+    // shrunk tab drops out of the area Windows treats as "not for dragging
+    // the window", so pressing it next moved the whole window. Un-press it.
+    window.addEventListener("dragend", event => {
+      const tab = event.target?.closest?.(".tabbrowser-tab");
+      if (tab) {
+        setTimeout(() => {
+          if (tab.matches(":active")) {
+            InspectorUtils.removeContentState(tab, 1 /* active */, true);
+          }
+        }, 0);
+      }
+    }, true);
+
+    // Past the last tab (over the + button or the empty strip after it)
+    // means "after the last tab", like Edge. Zen would treat the + as the
+    // top of its list, so hand it the last tab instead.
+    const lastTab = () =>
+      gBrowser.visibleTabs.filter(t => !t.pinned && !t.hasAttribute("zen-empty-tab")).at(-1);
+    function pastTheEnd(event) {
+      if (!horizontal()) {
+        return event;
+      }
+      const tab = lastTab();
+      if (!tab) {
+        return event;
+      }
+      const r = window.windowUtils.getBoundsWithoutFlushing(tab);
+      if (event.clientX <= r.right) {
+        return event;
+      }
+      const x = r.right - 1;
+      return new Proxy(event, {
+        get(target, prop) {
+          if (prop === "target" || prop === "originalTarget") {
+            return tab;
+          }
+          if (prop === "clientX") {
+            return x;
+          }
+          if (prop === "screenX") {
+            return Math.round(x + window.mozInnerScreenX);
+          }
+          const value = Reflect.get(target, prop, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    }
+
+    // 2) Before/after the tab under the mouse: its left or right half.
+    let lastRect = null;
+    let lastBefore = false;
+    const originalDropsBefore = dnd._dropsBefore;
+    if (typeof originalDropsBefore === "function") {
+      dnd._dropsBefore = function (event, rect) {
+        if (!horizontal()) {
+          lastRect = null;
+          return originalDropsBefore.call(this, event, rect);
+        }
+        lastRect = rect;
+        lastBefore = (event.clientX - rect.left) / rect.width <= 0.5;
+        return lastBefore;
+      };
+    }
+
+    // 3) The drop marker: a vertical line at that edge of the tab, using
+    //    the vertical style Zen already has for its marker.
+    const originalPlace = dnd._placeDropIndicator;
+    if (typeof originalPlace === "function") {
+      dnd._placeDropIndicator = function (options) {
+        const rect = lastRect;
+        lastRect = null;
+        if (!rect || !horizontal()) {
+          return originalPlace.call(this, options);
+        }
+        const indicator = gZenPinnedTabManager.dragIndicator;
+        if (options?.parent && indicator.parentNode !== options.parent) {
+          options.parent.appendChild(indicator);
+        }
+        indicator.setAttribute("orientation", "vertical");
+        const style = indicator.style;
+        style.removeProperty("--indicator-left");
+        style.removeProperty("--indicator-width");
+        style.removeProperty("top");
+        style.setProperty("--indicator-top", `${Math.round(rect.top)}px`);
+        style.setProperty("--indicator-height", `${Math.round(rect.height)}px`);
+        style.left = `${Math.round((lastBefore ? rect.left : rect.right) - 1)}px`;
+        return indicator;
+      };
+    }
+  }
+
+  // 1d) The tear-off card: the tab's icon and title over a snapshot of the
+  //     page, with a border, shown as the drag picture once the pointer
+  //     leaves the window (where dropping opens the tab in a new window).
+  //     Windows draws the drag picture itself, so it stays glued to the
+  //     pointer, held by its title row where the tab was grabbed. Kept off
+  //     screen otherwise; userChrome.css styles it.
+  //     Windows fades a drag picture out towards its edges, away from the
+  //     pointer, which left only half the card visible. So the card sits in
+  //     a wide margin, painted at 1% so Firefox keeps it in the picture
+  //     (it drops fully transparent edges) yet invisible: the fade happens
+  //     in the margin and the whole card shows. (Windows still draws drag
+  //     pictures at about 70% opacity; that part can't be changed.)
+  function tearOffPreview() {
+    const HTML = "http://www.w3.org/1999/xhtml";
+    const WIDTH = 260, HEIGHT = 146, TITLE = 32, BORDER = 2, MARGIN = 300;
+    let picture = null, card = null, canvas = null, icon = null, title = null, tab = null;
+    let grab = { x: 0, y: 0 };
+    const build = () => {
+      const holder = document.createElementNS(HTML, "div");
+      holder.id = "edge-tearoff-holder";
+      picture = document.createElementNS(HTML, "div");
+      picture.className = "edge-tearoff-picture";
+      picture.style.padding = `${MARGIN}px`;
+      card = document.createElementNS(HTML, "div");
+      card.className = "edge-tearoff-card";
+      const header = document.createElementNS(HTML, "div");
+      header.className = "edge-tearoff-header";
+      icon = document.createElementNS(HTML, "img");
+      title = document.createElementNS(HTML, "span");
+      header.append(icon, title);
+      canvas = document.createElementNS(HTML, "canvas");
+      card.append(header, canvas);
+      picture.append(card);
+      holder.append(picture);
+      document.documentElement.append(holder);
+    };
+    const end = () => {
+      tab = null;
+    };
+    window.addEventListener("dragend", end, true);
+    window.addEventListener("drop", end, true);
+    return {
+      get active() {
+        return !!tab;
+      },
+      get picture() {
+        return picture;
+      },
+      get grab() {
+        return grab;
+      },
+      prepare(draggedTab, grabX) {
+        if (!card) {
+          build();
+        }
+        tab = draggedTab;
+        // the pointer's spot in the picture: on the title row, as far in as
+        // it was on the tab
+        const inX = Math.round(Math.min(Math.max(grabX || 24, 24), WIDTH - 24));
+        grab = { x: MARGIN + BORDER + inX, y: MARGIN + BORDER + TITLE / 2 };
+        icon.src = tab.getAttribute("image") || "chrome://global/skin/icons/defaultFavicon.svg";
+        title.textContent = tab.label;
+        const scale = window.devicePixelRatio;
+        canvas.width = WIDTH * scale;
+        canvas.height = HEIGHT * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (tab.linkedBrowser && !tab.hasAttribute("pending")) {
+          PageThumbs.captureToCanvas(tab.linkedBrowser, canvas).catch(() => {});
+        }
+      },
+    };
+  }
+
+  // 4) Closing tabs with the mouse keeps the other tabs the same width, so
+  //    the next tab's close button slides under the pointer, like Edge.
+  //    They resize once the mouse leaves the tab strip, or 2.5 seconds
+  //    after the last close. (Sets the width; userChrome.css applies it.)
+  function lockTabWidthsWhileClosing() {
+    const tabs = gBrowser.tabContainer;
+    const toolbox = document.getElementById("navigator-toolbox");
+    let timer = null;
+    const unlock = () => {
+      clearTimeout(timer);
+      timer = null;
+      tabs.removeAttribute("edge-locked");
+      tabs.style.removeProperty("--edge-locked-tab-width");
+    };
+    tabs.addEventListener("TabClose", event => {
+      const tab = event.target;
+      if (!horizontal() || tab.pinned || !toolbox.matches(":hover")) {
+        return;
+      }
+      if (!tabs.hasAttribute("edge-locked")) {
+        const width = window.windowUtils.getBoundsWithoutFlushing(tab).width;
+        if (!(width > 0)) {
+          return;
+        }
+        tabs.style.setProperty("--edge-locked-tab-width", `${width}px`);
+        tabs.setAttribute("edge-locked", "");
+      }
+      clearTimeout(timer);
+      timer = setTimeout(unlock, 2500);
+    });
+    toolbox.addEventListener("mouseleave", () => {
+      if (tabs.hasAttribute("edge-locked")) {
+        unlock();
+      }
+    });
+  }
+
+  // 5) Zen opens its theme picker to the right of its sidebar; here the
+  //    "sidebar" is the full-width tab strip, so it opened squashed against
+  //    the screen edge. Open it below the address bar on the right instead.
+  function placeThemePicker() {
+    const picker = window.gZenThemePicker;
+    if (!picker || picker.__edgeTabsPatched || typeof picker.openThemePicker !== "function") {
+      return !!picker?.__edgeTabsPatched;
+    }
+    picker.__edgeTabsPatched = true;
+    const original = picker.openThemePicker;
+    picker.openThemePicker = function (event) {
+      if (!horizontal()) {
+        return original.call(this, event);
+      }
+      return PanelMultiView.openPopup(this.panel, document.getElementById("nav-bar"), {
+        position: "bottomright topright",
+        triggerEvent: event,
+        x: -8,
+        y: 2,
+      });
+    };
+    return true;
+  }
+
+  // 6) Sliders in Zen's theme picker (each stored in a pref and applied
+  //    as a CSS variable that userChrome.css uses):
+  //    - Darkness: a darker theme (like Edge's near-black) than Zen's
+  //      colour picker goes. edgetabs.darkness, 0-90 -> --edge-darkness
+  //    - Tab contrast: how much darker the tab strip is than the current
+  //      tab and the address bar row (those stay as they are).
+  //      edgetabs.contrast, 0-60 -> --edge-strip-shade
+  const SLIDERS = [
+    { pref: "edgetabs.darkness", label: "Darkness", title: "Darken the theme colour", min: 0, max: 90, fallback: 0, cssVar: "--edge-darkness", toCss: v => v / 100 },
+    { pref: "edgetabs.contrast", label: "Tab contrast", title: "Darken the tab strip so the current tab stands out", min: 0, max: 60, fallback: 0, cssVar: "--edge-strip-shade", toCss: v => v / 100 },
+  ];
+  function sliders() {
+    for (const s of SLIDERS) {
+      const apply = () => {
+        const value = Math.min(s.max, Math.max(s.min, Services.prefs.getIntPref(s.pref, s.fallback)));
+        document.documentElement.style.setProperty(s.cssVar, String(s.toCss(value)));
+        const input = document.querySelector(`.edge-slider-row[data-pref="${s.pref}"] > input`);
+        if (input && +input.value !== value) {
+          input.value = value;
+        }
+      };
+      apply();
+      Services.prefs.addObserver(s.pref, apply);
+      window.addEventListener("unload", () => Services.prefs.removeObserver(s.pref, apply), { once: true });
+    }
+
+    const addSliders = () => {
+      const view = document.getElementById("PanelUI-zen-gradient-generator-view");
+      if (!view) {
+        return;
+      }
+      for (const s of SLIDERS) {
+        if (view.querySelector(`.edge-slider-row[data-pref="${s.pref}"]`)) {
+          continue;
+        }
+        const row = document.createXULElement("hbox");
+        row.className = "edge-slider-row";
+        row.dataset.pref = s.pref;
+        const label = document.createXULElement("label");
+        label.setAttribute("value", s.label);
+        const input = document.createElementNS("http://www.w3.org/1999/xhtml", "input");
+        input.type = "range";
+        input.min = String(s.min);
+        input.max = String(s.max);
+        input.step = "1";
+        input.value = String(Services.prefs.getIntPref(s.pref, s.fallback));
+        input.title = s.title;
+        input.addEventListener("input", () => Services.prefs.setIntPref(s.pref, +input.value));
+        row.append(label, input);
+        view.appendChild(row);
+      }
+    };
+    const panel = window.gZenThemePicker?.panel;
+    if (panel) {
+      panel.addEventListener("popupshowing", addSliders);
+      addSliders();
+    }
+    return !!panel;
+  }
+
+  // 8) A tab dragged in from another window: Zen shows no marker for it
+  //    (its marker is for moves within a window), so show the same vertical
+  //    line at the left or right edge of the tab under the mouse.
+  function markDropsFromOtherWindows() {
+    const tabs = gBrowser.tabContainer;
+    const dnd = tabs.tabDragAndDrop;
+    const indicator = () => gZenPinnedTabManager.dragIndicator;
+    let shown = false;
+    let watch = null;
+    const hide = () => {
+      clearInterval(watch);
+      watch = null;
+      if (shown) {
+        shown = false;
+        dnd.clearDragOverVisuals?.();
+        // Take the marker out; Zen makes a fresh one when it next needs it
+        const ind = gZenPinnedTabManager._dragIndicator;
+        if (ind) {
+          ind.remove();
+          gZenPinnedTabManager._dragIndicator = null;
+        }
+      }
+    };
+    // A window that a tab was just torn off into gets dragovers but never
+    // the drop or dragend, so also hide once no drag is going on.
+    const dragService = Cc["@mozilla.org/widget/dragservice;1"].getService(Ci.nsIDragService);
+    const watchForEnd = () => {
+      if (!watch) {
+        watch = setInterval(() => {
+          if (!dragService.getCurrentSession(window)) {
+            hide();
+          }
+        }, 250);
+      }
+    };
+    tabs.addEventListener("dragover", event => {
+      const dragged = event.dataTransfer?.mozGetDataAt?.(TAB_DROP_TYPE, 0);
+      if (!horizontal() || !dragged || dragged.documentGlobal === window) {
+        return;
+      }
+      const normal = gBrowser.visibleTabs.filter(t => !t.pinned && !t.hasAttribute("zen-empty-tab"));
+      let target = event.target.closest?.(".tabbrowser-tab");
+      let before;
+      if (target && normal.includes(target)) {
+        const r = window.windowUtils.getBoundsWithoutFlushing(target);
+        before = event.clientX < r.left + r.width / 2;
+      } else {
+        target = normal.at(-1);
+        before = false;
+        if (!target) {
+          return;
+        }
+      }
+      const r = window.windowUtils.getBoundsWithoutFlushing(target);
+      const ind = indicator();
+      if (!ind) {
+        return;
+      }
+      if (!ind.isConnected) {
+        document.getElementById("navigator-toolbox").appendChild(ind);
+      }
+      ind.setAttribute("orientation", "vertical");
+      ind.style.removeProperty("top");
+      ind.style.setProperty("--indicator-top", `${Math.round(r.top)}px`);
+      ind.style.setProperty("--indicator-height", `${Math.round(r.height)}px`);
+      ind.style.left = `${Math.round((before ? r.left : r.right) - 1)}px`;
+      ind.hidden = false;
+      shown = true;
+      watchForEnd();
+    });
+    tabs.addEventListener("dragleave", event => {
+      if (!tabs.contains(event.relatedTarget)) {
+        hide();
+      }
+    });
+    tabs.addEventListener("drop", () => setTimeout(hide, 0));
+    window.addEventListener("dragend", hide, true);
+  }
+
+  // 7) The pinned area (pinned tabs and folders) can be any width; tell
+  //    userChrome.css how wide it is so the normal tabs get the rest.
+  function measurePinnedArea() {
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const workspace = entry.target.closest("zen-workspace");
+        workspace?.style.setProperty("--edge-pinned-width", `${Math.ceil(entry.borderBoxSize?.[0]?.inlineSize ?? entry.target.getBoundingClientRect().width)}px`);
+      }
+    });
+    const watch = () => {
+      for (const section of document.querySelectorAll("zen-workspace .zen-workspace-pinned-tabs-section")) {
+        if (!section.__edgeTabsWatched) {
+          section.__edgeTabsWatched = true;
+          observer.observe(section);
+        }
+      }
+    };
+    watch();
+    // new spaces get their own pinned area
+    new MutationObserver(watch).observe(document.getElementById("tabbrowser-arrowscrollbox") || document.documentElement, { childList: true });
+  }
+
+  // 9) A tab torn off into its own window lands in an "unsynced" window,
+  //    which Zen tints navy. Give it the theme colours of your other
+  //    windows instead: copied here as --edge-copied-* variables, which
+  //    userChrome.css applies (Zen keeps rewriting its own ones). Copied
+  //    again whenever the window is focused, to follow theme changes.
+  function matchThemeInTornOffWindow() {
+    const root = document.documentElement;
+    const copy = () => {
+      if (root.getAttribute("zen-unsynced-window") !== "true") {
+        return;
+      }
+      const source = [...Services.wm.getEnumerator("navigator:browser")].find(
+        w => w !== window && !w.closed && w.document.documentElement.getAttribute("zen-unsynced-window") !== "true"
+      );
+      if (!source) {
+        return;
+      }
+      const d = source.document;
+      const read = (selector, name) => {
+        const el = d.querySelector(selector);
+        return el ? source.getComputedStyle(el).getPropertyValue(name).trim() : "";
+      };
+      const values = {
+        "--edge-copied-bg": read("#zen-browser-background", "--zen-main-browser-background"),
+        "--edge-copied-toolbar-bg": read("#zen-toolbar-background", "--zen-main-browser-background-toolbar") || read("#zen-browser-background", "--zen-main-browser-background-toolbar"),
+        "--edge-copied-primary": read(":root", "--zen-primary-color"),
+      };
+      for (const [name, value] of Object.entries(values)) {
+        if (value) {
+          root.style.setProperty(name, value);
+        }
+      }
+    };
+    copy();
+    // Zen marks the window a moment after it opens
+    new MutationObserver(copy).observe(root, { attributeFilter: ["zen-unsynced-window"] });
+    window.addEventListener("activate", copy);
+  }
+
+  // 10) Home screen picture: a "Home image" row in the theme picker. The
+  //     chosen picture is copied into the profile's chrome folder (so it
+  //     stays even if the original moves) and shown on Zen's empty screen
+  //     by userChrome.css, through --edge-home-image. The pref
+  //     edgetabs.homeImage holds the copy's file name.
+  const HOME_PREF = "edgetabs.homeImage";
+  function homeImage() {
+    const root = document.documentElement;
+    const apply = () => {
+      const name = Services.prefs.getStringPref(HOME_PREF, "");
+      if (name) {
+        root.style.setProperty("--edge-home-image", `url("chrome://edgetabs/content/${encodeURIComponent(name)}")`);
+      } else {
+        root.style.removeProperty("--edge-home-image");
+      }
+      const status = document.querySelector('.edge-slider-row[data-pref="edgetabs.homeImage"] .edge-home-status');
+      if (status) {
+        status.setAttribute("value", name ? "set" : "none");
+      }
+    };
+    apply();
+    Services.prefs.addObserver(HOME_PREF, apply);
+    window.addEventListener("unload", () => Services.prefs.removeObserver(HOME_PREF, apply), { once: true });
+
+    const chromeDir = () => Services.dirsvc.get("UChrm", Ci.nsIFile);
+    const removeCopy = () => {
+      const old = Services.prefs.getStringPref(HOME_PREF, "");
+      if (old) {
+        const f = chromeDir();
+        f.append(old);
+        try {
+          if (f.exists()) {
+            f.remove(false);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    };
+    const choose = () => {
+      const fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+      fp.init(window.browsingContext, "Choose a home screen picture", Ci.nsIFilePicker.modeOpen);
+      fp.appendFilters(Ci.nsIFilePicker.filterImages);
+      fp.open(result => {
+        if (result !== Ci.nsIFilePicker.returnOK || !fp.file) {
+          return;
+        }
+        const ext = (fp.file.leafName.match(/\.\w+$/) || [".png"])[0].toLowerCase();
+        // a new name each time, so the browser doesn't show a cached old one
+        const name = `edge-home-image-${Date.now()}${ext}`;
+        try {
+          fp.file.copyTo(chromeDir(), name);
+        } catch (e) {
+          console.error(e);
+          return;
+        }
+        removeCopy();
+        Services.prefs.setStringPref(HOME_PREF, name);
+      });
+    };
+    const clear = () => {
+      removeCopy();
+      Services.prefs.clearUserPref(HOME_PREF);
+    };
+
+    const addRow = () => {
+      const view = document.getElementById("PanelUI-zen-gradient-generator-view");
+      if (!view || view.querySelector('.edge-slider-row[data-pref="edgetabs.homeImage"]')) {
+        return;
+      }
+      const row = document.createXULElement("hbox");
+      row.className = "edge-slider-row";
+      row.dataset.pref = HOME_PREF;
+      const label = document.createXULElement("label");
+      label.setAttribute("value", "Home image");
+      const status = document.createXULElement("label");
+      status.className = "edge-home-status";
+      status.setAttribute("value", Services.prefs.getStringPref(HOME_PREF, "") ? "set" : "none");
+      const pick = document.createXULElement("button");
+      pick.setAttribute("label", "Choose…");
+      pick.addEventListener("command", choose);
+      const remove = document.createXULElement("button");
+      remove.setAttribute("label", "Remove");
+      remove.addEventListener("command", clear);
+      row.append(label, status, pick, remove);
+      view.appendChild(row);
+    };
+    const panel = window.gZenThemePicker?.panel;
+    if (panel) {
+      panel.addEventListener("popupshowing", addRow);
+      addRow();
+    }
+    return !!panel;
+  }
+
+  // 11) New tab page = home screen. With "+" opening a real new tab
+  //     (zen.urlbar.replace-newtab off), mark the window while a new tab
+  //     page is showing, so userChrome.css can show the home picture on it,
+  //     the same as the startup screen.
+  function markHomePage() {
+    const root = document.documentElement;
+    const HOME = new Set(["about:newtab", "about:home"]);
+    const update = () => {
+      const spec = gBrowser.selectedBrowser?.currentURI?.spec || "";
+      root.toggleAttribute("edge-home-page", HOME.has(spec.split("#")[0]));
+    };
+    gBrowser.tabContainer.addEventListener("TabSelect", update);
+    // Zen's + button opens its floating search over the current page even
+    // when new tabs are real tabs; send it the way Ctrl+T goes instead.
+    window.addEventListener("command", event => {
+      if (event.target?.id === "tabs-newtab-button" && horizontal() &&
+          !Services.prefs.getBoolPref("zen.urlbar.replace-newtab", true)) {
+        event.stopPropagation();
+        event.preventDefault();
+        BrowserCommands.openTab();
+      }
+    }, true);
+    gBrowser.addProgressListener({
+      onLocationChange: update,
+      QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+    });
+    update();
+  }
+
+  function start() {
+    matchThemeInTornOffWindow();
+    markHomePage();
+    if (!homeImage()) {
+      setTimeout(homeImage, 3000);
+    }
+    patch();
+    lockTabWidthsWhileClosing();
+    measurePinnedArea();
+    markDropsFromOtherWindows();
+    if (!sliders()) {
+      setTimeout(sliders, 3000);
+    }
+    if (!placeThemePicker()) {
+      // Zen may create its theme picker a little later
+      let tries = 0;
+      const retry = setInterval(() => {
+        if (placeThemePicker() || ++tries > 30) {
+          clearInterval(retry);
+        }
+      }, 1000);
+    }
+  }
+
+  if (window.gBrowser?.tabContainer?.tabDragAndDrop) {
+    start();
+  } else {
+    window.addEventListener("MozAfterPaint", function onPaint() {
+      if (window.gBrowser?.tabContainer?.tabDragAndDrop) {
+        window.removeEventListener("MozAfterPaint", onPaint);
+        start();
+      }
+    });
+  }
+})();
