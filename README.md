@@ -1,0 +1,46 @@
+# Zen Edge Tabs
+
+Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Microsoft Edge: horizontal tabs along the top instead of the vertical sidebar.
+
+- Edge-style tab strip: the current tab joins the page below it with rounded "feet". Other tabs get a rounded hover pill.
+- Drag tabs left and right to reorder them, with a drop marker. Dragging a tab out of the window shows a preview card.
+- Split view (two tabs in one window) is drawn as a single tab with a split icon and a divider.
+- Folders, essentials and pinned tabs fit the horizontal strip.
+- The library panel (Downloads, Media, Spaces, History…) is restyled and opens from the right side.
+- No hard-coded colours. Everything follows your Zen theme.
+
+Tested on Zen 1.24.3b (Windows 11). Zen updates can change its internals, so a future version may need fixes.
+
+## Install
+
+1. In Zen, open `about:support` and click **Open Folder** next to *Profile Folder*.
+2. Copy everything in this repo's `chrome\` folder into the profile's `chrome\` folder (create it if it isn't there). If you already have a `userChrome.css`, merge the two files.
+3. In `about:config`, make sure `toolkit.legacyUserProfileCustomizations.stylesheets` is `true`.
+4. For drag-to-reorder and the tear-off preview, install the loader: right-click `loader\install-loader.ps1` and choose **Run with PowerShell**. It asks for admin rights because it copies two small files into `C:\Program Files\Zen Browser`.
+5. Restart Zen.
+
+Without step 4 you still get the full look; only the horizontal dragging is missing (Zen's own drag still moves tabs, but it thinks in up/down).
+
+A Zen update or reinstall can remove the loader. Run `install-loader.ps1` again if dragging stops working.
+
+## Uninstall
+
+- Delete `userChrome.css`, `edge-tabs-dnd.uc.js` and `edge-tabs.manifest` from the profile's `chrome\` folder.
+- Remove the loader: run `loader\install-loader.ps1 -Uninstall` in PowerShell.
+- Restart Zen.
+
+## How it works
+
+- `chrome/userChrome.css` does all the styling. The main block only applies in Zen's normal multi-toolbar layout. It switches off in single-toolbar mode, compact mode, fullscreen and while customising the toolbar, so those keep Zen's own look.
+- `chrome/edge-tabs-dnd.uc.js` handles horizontal drag and drop, the drop marker and the tear-off preview.
+- `loader/config.js` (Firefox "autoconfig") loads that script into each browser window, but only for profiles whose `chrome\` folder has `edge-tabs.manifest`. Other profiles are untouched.
+
+## Files
+
+| Path | Goes to |
+| --- | --- |
+| `chrome/userChrome.css` | profile `chrome\` |
+| `chrome/edge-tabs-dnd.uc.js` | profile `chrome\` |
+| `chrome/edge-tabs.manifest` | profile `chrome\` |
+| `loader/config.js` | `C:\Program Files\Zen Browser\` (copied by the installer) |
+| `loader/defaults/pref/config-prefs.js` | `C:\Program Files\Zen Browser\defaults\pref\` (copied by the installer) |
