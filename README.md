@@ -1,10 +1,12 @@
 # Zen Edge Tabs
 
-Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Microsoft Edge: horizontal tabs along the top instead of the vertical sidebar.
+Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Chrome and Microsoft Edge: horizontal tabs along the top instead of the vertical sidebar.
+
+**Download:** grab the zip from the [latest release](https://github.com/Cat-in-a-Box-0115/zen-edge-tabs/releases/latest) and follow [Install](#install).
 
 ![Zen with Edge-style tabs: the current tab joins the address bar row with curved feet](images/overview.png)
 
-**Split view** (two pages side by side) shows as one tab with a split icon. Top: you're on another tab, so the pair sits on a pill (the Hacker News tab is being hovered). Bottom: you're in the split, so the whole pair is the current tab.
+**Split view** (two pages side by side) shows as one tab with a split icon and a thin divider. While you're in the split, the whole pair is the current tab; from another tab it's plain like any other tab, and hovering it shows one pill over both pages.
 
 ![Split view pair, from another tab and from inside the split](images/split-view.png)
 
