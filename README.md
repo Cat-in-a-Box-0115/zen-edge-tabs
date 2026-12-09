@@ -17,9 +17,11 @@ Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Mic
 - Split view (two tabs in one window) is drawn as a single tab with a split icon and a divider.
 - Folders, essentials and pinned tabs fit the horizontal strip.
 - The library panel (Downloads, Media, Spaces, History…) is restyled and opens from the right side.
+- Chrome-style toolbar row: a pill address bar, round button hovers, bookmark chips, and the page as a card with rounder corners and a thin edge.
+- Little Zen (Zen 1.25's pop-up window for links from other apps) is left in Zen's own layout, so its buttons don't collide.
 - No hard-coded colours. Everything follows your Zen theme.
 
-Tested on Zen 1.24.3b (Windows 11). Zen updates can change its internals, so a future version may need fixes.
+Tested on Zen 1.24.3b (Windows 11); the 1.25 changes (Little Zen, toolbar polish) were checked on Zen 1.25.1b on macOS and still need a check on Windows. Zen updates can change its internals, so a future version may need fixes.
 
 ## Install
 

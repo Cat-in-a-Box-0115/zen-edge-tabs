@@ -34,6 +34,11 @@
   /* --edge-strip-shade is set by the "Tab contrast" slider: how much darker
      the tab strip is than the address bar row and the current tab */
   --edge-hover-bg: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
+  --edge-active-bg: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  /* the thin edge round the page card and the address bar */
+  --edge-hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.07));
+  /* the page's corners (the tabs' 7.5px plus a little, like Chrome's card) */
+  --edge-card-radius: 10px;
   /* top corners and curved feet share one radius (the average of the
      earlier 10px and 5px) */
   --edge-tab-radius: 7.5px;
@@ -47,8 +52,11 @@
   --edge-toolbars-height: calc(var(--edge-strip-height) + 38px);
 }
 
-/* Everything is scoped to the layout it was built for */
-:root:not([zen-single-toolbar="true"], [zen-compact-mode="true"], [inDOMFullscreen="true"], [customizing]) {
+/* Everything is scoped to the layout it was built for. Not in Little Zen
+   (Zen 1.25+: the small pop-up window that links from other apps open
+   in): it has no tab strip, just an address bar row with its own buttons,
+   and the strip's rules put the window buttons over its "Open in" button. */
+:root:not([zen-single-toolbar="true"], [zen-compact-mode="true"], [inDOMFullscreen="true"], [customizing], [zen-little-window]) {
 
   /* Toolbox on top instead of on the left */
   & #browser {
@@ -979,6 +987,77 @@
     background: none !important;
     filter: grayscale(1) !important;
   }
+
+  /* ---- Toolbar polish (Chrome-like row under the tabs) ---- */
+
+  /* Page card: rounder corners and a hairline edge, so it reads as a card
+     sitting in the toolbar colour. Zen's own override variable, so split
+     view and Glance follow. */
+  --zen-webview-border-radius: var(--edge-card-radius);
+  & #tabbrowser-tabpanels .browserSidebarContainer {
+    box-shadow: 0 0 0 1px var(--edge-hairline), 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+  }
+
+  /* Address bar at rest: a pill. Only its background's corners change, and
+     only while it's sitting in the row: never the open dropdown or Zen's
+     floating search box (their size and position stay Zen's). */
+  & #urlbar:not([breakout-extend], [zen-floating-urlbar="true"]) {
+    & > .urlbar-background {
+      border-radius: calc(var(--urlbar-height, 34px) / 2 + 1px) !important;
+      corner-shape: round !important;
+      box-shadow: inset 0 0 0 1px var(--edge-hairline) !important;
+    }
+    /* keep the icons off the rounded ends */
+    & > .urlbar-input-container {
+      padding-inline: 6px !important;
+    }
+  }
+
+  /* Toolbar buttons (back, forward, reload, ..., library, +): round hovers
+     like Chrome's, the same 28px size everywhere */
+  & :is(#nav-bar, #navigator-toolbox) toolbarbutton:not(#urlbar *, .tabbrowser-tab *, .zen-media-controls-hbox *, #tabs-newtab-button) {
+    & > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+      width: 28px !important;
+      height: 28px !important;
+      padding: 6px !important;
+      border-radius: 50% !important;
+      corner-shape: round !important;
+    }
+  }
+  & #tabs-newtab-button > .toolbarbutton-icon {
+    border-radius: 50% !important;
+  }
+
+  /* Bookmarks bar: same left/right inset as the rows above, and each
+     bookmark a small chip with a pill hover, like Chrome */
+  & #PersonalToolbar {
+    padding-inline: calc(var(--edge-inset) - 2px) !important;
+    padding-block: 0 4px !important;
+    min-height: 32px !important;
+  }
+  & #PersonalToolbar toolbarbutton.bookmark-item {
+    height: 26px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    gap: 6px !important;
+    border-radius: 13px !important;
+    corner-shape: round !important;
+    &:hover {
+      background: var(--edge-hover-bg) !important;
+    }
+    &:is([open], :hover:active) {
+      background: var(--edge-active-bg) !important;
+    }
+    & > .toolbarbutton-icon {
+      width: 16px !important;
+      height: 16px !important;
+      margin: 0 !important;
+    }
+    & > .toolbarbutton-text {
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+  }
 }
 
 /* Darkness slider (one of the sliders the script adds to Zen's theme
@@ -1056,8 +1135,11 @@
 
 /* Windows a tab was torn off into ("unsynced" windows): Zen tints them
    navy; use your main window's theme colours instead (the script copies
-   them into --edge-copied-*; without the script this does nothing) */
-:root[zen-unsynced-window="true"] {
+   them into --edge-copied-* and then sets edge-theme-copied; without the
+   script, or before it has copied them, Zen's own colours stay. Little Zen
+   windows are unsynced too: without that guard their "Opened in Little
+   Zen" note lost its background, since --zen-primary-color came out empty) */
+:root[zen-unsynced-window="true"][edge-theme-copied] {
   --zen-primary-color: var(--edge-copied-primary) !important;
   & :is(#zen-browser-background, #zen-toolbar-background) {
     --zen-main-browser-background: var(--edge-copied-bg) !important;
@@ -1095,7 +1177,7 @@
   inset: 0 !important;
   z-index: 2 !important;
   pointer-events: none !important;
-  border-radius: 5px !important;
+  border-radius: var(--edge-card-radius, 10px) !important;
   background-image: var(--edge-home-image, none) !important;
   background-size: cover !important;
   background-position: center !important;

@@ -590,6 +590,10 @@
           root.style.setProperty(name, value);
         }
       }
+      // userChrome.css only uses the copies once all three are there
+      if (Object.values(values).every(Boolean)) {
+        root.setAttribute("edge-theme-copied", "");
+      }
     };
     copy();
     // Zen marks the window a moment after it opens
