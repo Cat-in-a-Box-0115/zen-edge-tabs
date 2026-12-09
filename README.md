@@ -20,11 +20,11 @@ Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Mic
 - Folders, essentials and pinned tabs fit the horizontal strip.
 - The library panel (Downloads, Media, Spaces, History…) is restyled and opens from the right side.
 - Chrome-style toolbar row: a pill address bar, round button hovers, bookmark chips, and the page as a card with rounder corners and a thin edge.
-- When Zen shows its download box in the bottom-left corner (no library button on screen), clicking it opens Downloads (needs the script).
+- When Zen shows its download box in the bottom-left corner (no library button on screen), clicking it opens Downloads (needs the script). The box only shows for about 2 seconds. If the library button is missing (it was on one PC after the Zen 1.25 update), open **Customize Toolbar…** and drag **Library** next to the Spaces buttons at the bottom of the sidebar; in this layout that spot is the right end of the tab strip.
 - Little Zen (Zen 1.25's pop-up window for links from other apps) is left in Zen's own layout, so its buttons don't collide.
 - No hard-coded colours. Everything follows your Zen theme.
 
-Tested on Zen 1.24.3b (Windows 11); the 1.25 changes (Little Zen, toolbar polish) were checked on Zen 1.25.1b on macOS and still need a check on Windows. Zen updates can change its internals, so a future version may need fixes.
+Tested on Zen 1.25.1b on Windows 11 (125% scaling, maximized and in Little Zen) and on macOS. Zen updates can change its internals, so a future version may need fixes.
 
 ## Install
 

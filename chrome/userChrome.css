@@ -48,8 +48,10 @@
      the tab strip is than the address bar row and the current tab */
   --edge-hover-bg: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
   /* a hovered background tab: a pill in a fainter copy of the current
-     tab's colour, so hovering previews the tab you'd switch to */
-  --edge-tab-hover-bg: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.075));
+     tab's colour, so hovering previews the tab you'd switch to (dark:
+     about half of the current tab's 0.08, like Chrome's; at 0.075 it was
+     the same colour as the current tab on a black strip) */
+  --edge-tab-hover-bg: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.04));
   /* the room Chrome leaves between that pill and the address bar row */
   --edge-hover-gap: 6px;
   /* the address bar at rest: a little darker than its row, like Chrome's */
