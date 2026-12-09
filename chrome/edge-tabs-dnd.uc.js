@@ -740,6 +740,29 @@
     update();
   }
 
+  // Opens Zen's library (the panel with Downloads, History, Spaces, ...)
+  // on one of its sections
+  function openLibrary(section) {
+    const pick = () => {
+      const tab = document.querySelector(`.zen-library-tab[data-section="${section}"]`);
+      tab?.click();
+      return !!tab;
+    };
+    if (document.querySelector("zen-library")?.hasAttribute("open")) {
+      pick();
+      return;
+    }
+    document.getElementById("cmd_zenToggleLibrary")?.doCommand();
+    // the library fills itself in as it opens: try for up to ~20 frames
+    let frames = 0;
+    const tryPick = () => {
+      if (!pick() && ++frames < 20) {
+        requestAnimationFrame(tryPick);
+      }
+    };
+    requestAnimationFrame(tryPick);
+  }
+
   // 11) Zen's download box: when Zen can't see a library or downloads
   //     button, a new download flies to a small library icon in the
   //     bottom-left corner instead, which does nothing when clicked. Make
@@ -747,21 +770,92 @@
   //     once edge-download-box is set).
   function openDownloadsFromBox() {
     document.documentElement.setAttribute("edge-download-box", "");
-    const pickDownloads = () =>
-      document.querySelector('.zen-library-tab[data-section="downloads"]')?.click();
     document.addEventListener("click", event => {
       if (event.button !== 0 || !event.target.closest?.(".zen-download-box-animation")) {
         return;
       }
       event.stopPropagation();
-      if (document.querySelector("zen-library")?.hasAttribute("open")) {
-        pickDownloads();
-        return;
-      }
-      document.getElementById("cmd_zenToggleLibrary")?.doCommand();
-      // the library fills itself in as it opens
-      requestAnimationFrame(() => requestAnimationFrame(pickDownloads));
+      openLibrary("downloads");
     }, true);
+  }
+
+  // 12) Start page, laid out like Chrome's account page: a picture, a
+  //     greeting and the date, a search box (clicking it goes to the
+  //     address bar, like Chrome's new tab page) and buttons for the
+  //     library's sections. Shown over Zen's empty start screen and new tab
+  //     pages; userChrome.css decides when (#edge-home).
+  function startPage() {
+    const wrapper = document.getElementById("zen-tabbox-wrapper");
+    if (!wrapper || document.getElementById("edge-home")) {
+      return;
+    }
+    const html = (tag, cls, text) => {
+      const el = document.createElementNS("http://www.w3.org/1999/xhtml", tag);
+      if (cls) {
+        el.className = cls;
+      }
+      if (text) {
+        el.textContent = text;
+      }
+      return el;
+    };
+    const home = html("div");
+    home.id = "edge-home";
+
+    const avatar = html("div", "edge-home-avatar");
+    const picture = html("img");
+    picture.alt = "";
+    avatar.append(picture);
+    const title = html("div", "edge-home-title");
+    const sub = html("div", "edge-home-sub");
+
+    const search = html("button", "edge-home-search");
+    search.append(html("span", "edge-home-icon edge-icon-search"), html("span", "edge-home-placeholder", "Search or enter address"));
+    search.addEventListener("click", () => {
+      gURLBar.focus();
+      gURLBar.select();
+    });
+
+    const chips = html("div", "edge-home-chips");
+    const chip = (label, icon, action) => {
+      const b = html("button", "edge-home-chip");
+      b.append(html("span", `edge-home-icon edge-icon-${icon}`), html("span", "", label));
+      b.addEventListener("click", action);
+      chips.append(b);
+    };
+    chip("Downloads", "downloads", () => openLibrary("downloads"));
+    chip("History", "history", () => openLibrary("history"));
+    chip("Spaces", "spaces", () => openLibrary("spaces"));
+    chip("Settings", "settings", () => openPreferences());
+
+    home.append(avatar, title, sub, search, chips);
+    wrapper.append(home);
+
+    // the account picture and name when signed in to sync, otherwise
+    // Zen's logo; a greeting for the time of day, and today's date
+    const refresh = () => {
+      const account = window.UIState?.get?.() || {};
+      const signedIn = account.status === "signed_in";
+      const src = signedIn && account.avatarURL ? account.avatarURL : "chrome://branding/content/about-logo.svg";
+      if (picture.getAttribute("src") !== src) {
+        picture.setAttribute("src", src);
+      }
+      avatar.toggleAttribute("logo", !(signedIn && account.avatarURL));
+      const hour = new Date().getHours();
+      const greeting = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+      const name = signedIn ? (account.displayName || "").split(" ")[0] : "";
+      title.textContent = name ? `${greeting}, ${name}` : greeting;
+      sub.textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    };
+    refresh();
+    gBrowser.tabContainer.addEventListener("TabSelect", refresh);
+    Services.obs.addObserver(refresh, "sync-ui-state:update");
+    const timer = setInterval(refresh, 60 * 1000);
+    window.addEventListener("unload", () => {
+      clearInterval(timer);
+      gBrowser.tabContainer.removeEventListener("TabSelect", refresh);
+      Services.obs.removeObserver(refresh, "sync-ui-state:update");
+    }, { once: true });
   }
 
   // Zen may create its theme picker a little later: try every second for
@@ -788,6 +882,7 @@
     measurePinnedArea();
     markDropsFromOtherWindows();
     openDownloadsFromBox();
+    startPage();
     whenThemePickerReady(homeImage);
     whenThemePickerReady(sliders);
     whenThemePickerReady(placeThemePicker);

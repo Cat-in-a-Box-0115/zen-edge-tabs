@@ -47,9 +47,14 @@
   /* --edge-strip-shade is set by the "Tab contrast" slider: how much darker
      the tab strip is than the address bar row and the current tab */
   --edge-hover-bg: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
-  /* a hovered background tab: like Chrome, a fainter copy of the current
+  /* a hovered background tab: a pill in a fainter copy of the current
      tab's colour, so hovering previews the tab you'd switch to */
-  --edge-tab-hover-bg: light-dark(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.05));
+  --edge-tab-hover-bg: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.075));
+  /* the room Chrome leaves between that pill and the address bar row */
+  --edge-hover-gap: 6px;
+  /* the address bar at rest: a little darker than its row, like Chrome's */
+  --edge-omnibox-bg: light-dark(rgba(0, 0, 0, 0.055), rgba(0, 0, 0, 0.24));
+  --edge-omnibox-hover-bg: light-dark(rgba(0, 0, 0, 0.085), rgba(0, 0, 0, 0.3));
   /* the separators between tabs (Chrome: 2.5x contrast against the strip) */
   --edge-separator: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.2));
   --edge-active-bg: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
@@ -98,6 +103,14 @@
   & #TabsToolbar-customization-target > toolbarspring,
   & #zen-sidebar-foot-buttons > #zen-create-new-button {
     display: none !important;
+  }
+  /* The buttons at either end of the strip line up with the tabs' icons
+     and titles, which sit in the middle of the hover pill (the tab's
+     height less the gap under the pill, at the bottom of the strip): a
+     top margin moves a centred box down by half of it */
+  --edge-tab-line-offset: calc(var(--edge-strip-height) - var(--edge-tab-height) - var(--edge-hover-gap));
+  & :is(#zen-sidebar-top-buttons, #zen-sidebar-foot-buttons) {
+    margin-top: var(--edge-tab-line-offset) !important;
   }
   & #zen-sidebar-top-buttons {
     flex: 0 0 auto !important;
@@ -227,11 +240,11 @@
   }
   & #tabbrowser-arrowscrollbox-periphery {
     display: flex !important;
-    /* centred on the tabs (which start below the strip's top), one tab gap
+    /* centred on the tabs' icons and titles (the middle of the hover pill), one tab gap
        after the last tab, like Chrome's */
     align-items: center !important;
     padding-top: calc(var(--edge-strip-height) - var(--edge-tab-height)) !important;
-    padding-bottom: 0 !important;
+    padding-bottom: var(--edge-hover-gap) !important;
     position: fixed !important;
     top: anchor(--edge-tabs-box top, 0px) !important;
     /* after the last tab; with no tabs open, at the start of the tab area */
@@ -418,12 +431,21 @@
       border-radius: var(--edge-tab-radius) !important;
       opacity: 1 !important;
     }
-    /* Chrome's hover: the whole tab, as a rounded rectangle with the tab's
-       10px corners, sitting on the address bar row, in a faint copy of the
-       current tab's colour; fades in and out like Chrome's */
+    /* Chrome's hover: a pill (10px corners all round) from the tabs' top
+       to a little above the address bar row (Chrome leaves 6px), in a
+       fainter copy of the current tab's colour; fades in and out */
     & .tab-background {
       corner-shape: round !important;
       transition: background-color 0.12s ease-out !important;
+    }
+    /* the icon and title sit in the middle of the pill (Chrome's), so the
+       bottom of every tab keeps the pill's gap */
+    & .tab-content {
+      padding-block: 0 var(--edge-hover-gap) !important;
+    }
+    /* (cut to shape: Zen's layout stretches the background to the tab) */
+    &:not([selected], [multiselected]) .tab-background {
+      clip-path: inset(0 0 var(--edge-hover-gap) 0 round var(--edge-tab-radius)) !important;
     }
     &:not([selected], [multiselected]):hover .tab-background {
       background: var(--edge-tab-hover-bg) !important;
@@ -639,7 +661,7 @@
     content: "";
     position: absolute;
     inset-inline-start: calc(-1 * var(--edge-tab-gap) / 2 - 1px);
-    top: calc(50% - 8px);
+    top: calc(50% - 8px - var(--edge-hover-gap) / 2);
     width: 2px;
     height: 16px;
     border-radius: 1px;
@@ -652,8 +674,9 @@
      split icon in front and a thin divider between them. While you're in
      the split, the whole pair is the current tab (tint, rounded top,
      curved feet; the strip's contrast shading goes round all of it) and
-     your page's title is the bright one. Otherwise the pair always shows
-     the hover fill (stronger when hovered), so it reads as one tab. No colours of its
+     your page's title is the bright one. Otherwise it's plain like any other
+     tab, and hovering it shows one hover pill over the whole pair, so it
+     reads as one tab. No colours of its
      own: everything comes from the theme, as for single tabs. (Designed
      in Figma: "Zen Edge tabs: split view markers", page "Split view v2",
      option 3. #navigator-toolbox #tabbrowser-tabs so these outrank the
@@ -714,7 +737,7 @@
           position: absolute !important;
           inset-inline-end: 0 !important;
           left: auto !important;
-          top: 30% !important;
+          top: calc(30% - var(--edge-hover-gap) / 2) !important;
           width: 0 !important;
           height: 40% !important;
           transform: none !important;
@@ -736,21 +759,22 @@
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='0.75' y='1.75' width='10.5' height='8.5' rx='2' fill='none' stroke='black' stroke-width='1.2'/%3E%3Cline x1='6' y1='2' x2='6' y2='10' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") center / 12px 12px no-repeat !important;
       }
     }
-    /* elsewhere: the pair always has a hovered tab's fill (the whole tab,
-       10px corners), a little stronger when hovered */
+    /* elsewhere: like any other tab, plain until hovered, then one pill
+       over the whole pair */
     &:not(:has(.tabbrowser-tab[selected])) > .tab-group-container::before {
       content: "" !important;
       display: block !important;
       position: absolute !important;
-      inset: 0 !important;
+      inset: 0 0 var(--edge-hover-gap) 0 !important;
       z-index: -1 !important;
       border-radius: var(--edge-tab-radius) !important;
       corner-shape: round !important;
-      background: var(--edge-tab-hover-bg) !important;
+      background: transparent !important;
       pointer-events: none !important;
+      transition: background-color 0.12s ease-out !important;
     }
     &:not(:has(.tabbrowser-tab[selected])):hover > .tab-group-container::before {
-      background: linear-gradient(var(--edge-tab-hover-bg), var(--edge-tab-hover-bg)), var(--edge-tab-hover-bg) !important;
+      background: var(--edge-tab-hover-bg) !important;
     }
     /* you're in the split: the pair is the current tab */
     &:has(.tabbrowser-tab[selected]) > .tab-group-container {
@@ -796,11 +820,18 @@
     top: 0 !important;
     right: 0 !important;
     height: var(--edge-strip-height) !important;
+    padding: 0 !important;
+    margin: 0 !important;
     z-index: 10 !important;
+    /* full strip height (the close button still reaches the corner), with
+       the symbols lined up with the tabs' icons and titles */
     & .titlebar-button {
       width: var(--edge-window-button-width) !important;
+      height: var(--edge-strip-height) !important;
       padding-inline: 0 !important;
+      padding-block: var(--edge-tab-line-offset) 0 !important;
       justify-content: center !important;
+      align-items: center !important;
     }
   }
 
@@ -1019,7 +1050,12 @@
     & > .urlbar-background {
       border-radius: calc(var(--urlbar-height, 34px) / 2 + 1px) !important;
       corner-shape: round !important;
+      background: var(--edge-omnibox-bg) !important;
       box-shadow: inset 0 0 0 1px var(--edge-hairline) !important;
+      transition: background-color 0.12s ease-out !important;
+    }
+    &:hover > .urlbar-background {
+      background: var(--edge-omnibox-hover-bg) !important;
     }
     /* keep the icons off the rounded ends */
     & > .urlbar-input-container {
@@ -1029,7 +1065,7 @@
 
   /* Toolbar buttons (back, forward, reload, ..., library, +): round hovers
      like Chrome's, the same 28px size everywhere */
-  & :is(#nav-bar, #navigator-toolbox) toolbarbutton:not(#urlbar *, .tabbrowser-tab *, .zen-media-controls-hbox *, #tabs-newtab-button, #tabbrowser-tabs *) {
+  & :is(#nav-bar, #navigator-toolbox) toolbarbutton:not(#urlbar *, .tabbrowser-tab *, .zen-media-controls-hbox *, #tabs-newtab-button, #tabbrowser-tabs *, .titlebar-button) {
     & > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
       width: 28px !important;
       height: 28px !important;
@@ -1226,3 +1262,149 @@
     filter: brightness(1.15) !important;
   }
 }
+
+/* Start page (made by the script): over Zen's empty start screen and new
+   tab pages, laid out like Chrome's account page. With a home picture set,
+   it sits on the picture; otherwise on a plain card. */
+#edge-home {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 6vh;
+  border-radius: var(--edge-card-radius, 10px);
+  background: light-dark(#f7f7f8, #1c1c1e);
+  color: light-dark(#1f1f21, #ececee);
+  font-family: system-ui, sans-serif;
+  -moz-window-dragging: no-drag;
+}
+:root:not([zen-little-window], [customizing]):has(#tabbrowser-tabs .tabbrowser-tab[zen-empty-tab][selected]) #edge-home,
+:root[edge-home-page]:not([zen-little-window], [customizing]) #edge-home {
+  display: flex;
+}
+/* Zen's floating search box sits over the page; the start page stays put
+   under it but can't be clicked through it */
+:root:has(#urlbar[zen-floating-urlbar="true"][breakout-extend]) #edge-home {
+  pointer-events: none;
+}
+:root[style*="--edge-home-image"] #edge-home {
+  background: transparent;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* the picture: a scalloped "cookie", like Chrome's account picture */
+#edge-home .edge-home-avatar {
+  width: 112px;
+  height: 112px;
+  margin-bottom: 22px;
+  clip-path: polygon(50.00% 0.00%, 53.25% 0.49%, 56.35% 1.80%, 59.23% 3.60%, 61.95% 5.41%, 64.64% 6.87%, 67.48% 7.81%, 70.57% 8.30%, 73.88% 8.65%, 77.22% 9.26%, 80.33% 10.47%, 82.94% 12.44%, 84.89% 15.11%, 86.23% 18.23%, 87.20% 21.46%, 88.15% 24.51%, 89.40% 27.25%, 91.15% 29.71%, 93.32% 32.06%, 95.63% 34.51%, 97.66% 37.23%, 99.00% 40.25%, 99.40% 43.50%, 98.90% 46.80%, 97.75% 50.00%, 96.40% 53.04%, 95.28% 55.96%, 94.67% 58.89%, 94.59% 61.95%, 94.80% 65.21%, 94.91% 68.60%, 94.50% 71.95%, 93.30% 75.00%, 91.26% 77.57%, 88.57% 79.59%, 85.57% 81.19%, 82.64% 82.64%, 80.03% 84.24%, 77.80% 86.23%, 75.83% 88.66%, 73.88% 91.35%, 71.67% 93.95%, 69.07% 96.04%, 66.06% 97.31%, 62.77% 97.66%, 59.40% 97.26%, 56.12% 96.49%, 53.00% 95.78%, 50.00% 95.50%, 47.00% 95.78%, 43.88% 96.49%, 40.60% 97.26%, 37.23% 97.66%, 33.94% 97.31%, 30.93% 96.04%, 28.33% 93.95%, 26.13% 91.35%, 24.17% 88.66%, 22.20% 86.23%, 19.97% 84.24%, 17.36% 82.64%, 14.43% 81.19%, 11.43% 79.59%, 8.74% 77.57%, 6.70% 75.00%, 5.50% 71.95%, 5.09% 68.60%, 5.20% 65.21%, 5.41% 61.95%, 5.33% 58.89%, 4.72% 55.96%, 3.60% 53.04%, 2.25% 50.00%, 1.10% 46.80%, 0.60% 43.50%, 1.00% 40.25%, 2.34% 37.23%, 4.37% 34.51%, 6.68% 32.06%, 8.85% 29.71%, 10.60% 27.25%, 11.85% 24.51%, 12.80% 21.46%, 13.77% 18.23%, 15.11% 15.11%, 17.06% 12.44%, 19.67% 10.47%, 22.78% 9.26%, 26.12% 8.65%, 29.43% 8.30%, 32.52% 7.81%, 35.36% 6.87%, 38.05% 5.41%, 40.77% 3.60%, 43.65% 1.80%, 46.75% 0.49%);
+  background: light-dark(#e6e6ea, #2c2c30);
+  & > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  &[logo] > img {
+    padding: 22px;
+    box-sizing: border-box;
+  }
+}
+#edge-home .edge-home-title {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+#edge-home .edge-home-sub {
+  margin-top: 6px;
+  font-size: 15px;
+  opacity: 0.6;
+}
+
+/* the search box: a wide rounded box; clicking it goes to the address bar */
+#edge-home .edge-home-search {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(600px, 80%);
+  height: 50px;
+  margin: 30px 0 0;
+  padding: 0 20px;
+  border: none;
+  border-radius: 14px;
+  background: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.08));
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: start;
+  cursor: text;
+  transition: background-color 0.12s ease-out;
+  &:hover {
+    background: light-dark(rgba(0, 0, 0, 0.085), rgba(255, 255, 255, 0.11));
+  }
+  & > .edge-home-placeholder {
+    opacity: 0.55;
+  }
+}
+
+/* the buttons under it */
+#edge-home .edge-home-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+#edge-home .edge-home-chip {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  margin: 0;
+  padding: 0 16px 0 13px;
+  border: none;
+  border-radius: 8px;
+  background: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.08));
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease-out;
+  &:hover {
+    background: light-dark(rgba(0, 0, 0, 0.085), rgba(255, 255, 255, 0.12));
+  }
+  &:active {
+    background: light-dark(rgba(0, 0, 0, 0.11), rgba(255, 255, 255, 0.15));
+  }
+}
+#edge-home :is(.edge-home-search, .edge-home-chip):focus-visible {
+  outline: 2px solid var(--zen-primary-color, AccentColor);
+  outline-offset: 2px;
+}
+/* icons: Zen's own, drawn in the text colour */
+#edge-home .edge-home-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  opacity: 0.85;
+}
+#edge-home .edge-home-search > .edge-home-icon {
+  width: 18px;
+  height: 18px;
+  opacity: 0.6;
+}
+#edge-home .edge-icon-search { mask-image: url("chrome://browser/skin/zen-icons/search-glass.svg"); }
+#edge-home .edge-icon-downloads { mask-image: url("chrome://browser/skin/zen-icons/downloads.svg"); }
+#edge-home .edge-icon-history { mask-image: url("chrome://browser/skin/zen-icons/history.svg"); }
+#edge-home .edge-icon-spaces { mask-image: url("chrome://browser/skin/zen-icons/library.svg"); }
+#edge-home .edge-icon-settings { mask-image: url("chrome://browser/skin/zen-icons/settings.svg"); }
