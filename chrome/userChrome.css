@@ -7,20 +7,33 @@
    Row 2: [< > reload] [address bar ......................] [...]
    Then the page.
 
-   Sizes follow Microsoft Edge's own window (read through Windows UI
-   Automation): 35px tab strip, ~213px tabs, 39x33 window buttons. */
+   Tab shapes follow Chrome's own code (Chromium's tab_style.cc,
+   horizontal_tab_style_views.cc and layout_constants.cc), which Edge
+   shares: every tab is a rounded rectangle with 10px corners, 6px below
+   the top of the strip and sitting on the address bar row. A hovered
+   background tab fills that whole rectangle (not a floating pill); the
+   current one is the same shape with square bottom corners and 12px
+   curved feet into the row below. 208px tabs with a 6px gap, and a 2x16px
+   rounded separator in the gap. Window buttons follow Edge's (read
+   through Windows UI Automation): 39x33. */
 
 :root {
-  --edge-strip-height: 36px;
+  /* the tab (32px) plus Chrome's 6px of strip above it, and a pixel */
+  --edge-strip-height: 39px;
   --edge-tab-height: 32px;
-  --edge-tab-width: 213px;
+  /* a tab's width without its feet, and the gap between two tabs (Chrome:
+     232px with 12px feet that overlap, so 208px tabs 6px apart) */
+  --edge-tab-width: 208px;
+  --edge-tab-gap: 6px;
   --edge-tab-min-width: 40px;
   --edge-pinned-tab-width: 40px;
   --edge-window-button-width: 39px;
   /* space between the last tab and the + (clears the selected tab's
      curved foot), and the room kept for the + at the end of the strip */
-  --edge-newtab-gap: var(--edge-pill-gap);
-  --edge-newtab-room: 44px;
+  --edge-newtab-gap: var(--edge-tab-gap);
+  --edge-newtab-room: 46px;
+  /* the + button: Chrome's 28px square with rounded corners */
+  --edge-newtab-size: 28px;
   /* One inset for the left and right edges of everything: the tab strip,
      the address bar row and the page all line up with it */
   --edge-inset: 8px;
@@ -34,20 +47,22 @@
   /* --edge-strip-shade is set by the "Tab contrast" slider: how much darker
      the tab strip is than the address bar row and the current tab */
   --edge-hover-bg: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
+  /* a hovered background tab: like Chrome, a fainter copy of the current
+     tab's colour, so hovering previews the tab you'd switch to */
+  --edge-tab-hover-bg: light-dark(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.05));
+  /* the separators between tabs (Chrome: 2.5x contrast against the strip) */
+  --edge-separator: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.2));
   --edge-active-bg: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
   /* the thin edge round the page card and the address bar */
   --edge-hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.07));
-  /* the page's corners (the tabs' 7.5px plus a little, like Chrome's card) */
+  /* the page's corners, the same as a tab's (Chrome's card) */
   --edge-card-radius: 10px;
-  /* top corners and curved feet share one radius (the average of the
-     earlier 10px and 5px) */
-  --edge-tab-radius: 7.5px;
-  /* the curved feet at the bottom of the selected tab */
-  --edge-tab-foot: var(--edge-tab-radius);
-  /* the even gap around a hovered tab's pill (and the + button) */
-  --edge-pill-gap: 3px;
-  /* corners of a hovered tab's pill and the + (the tab radius plus that gap) */
-  --edge-pill-radius: calc(var(--edge-tab-radius) + var(--edge-pill-gap));
+  /* Chrome's tab corners (top, and all four on a hovered tab) and the
+     curved feet at the bottom of the current tab */
+  --edge-tab-radius: 10px;
+  --edge-tab-foot: 12px;
+  /* corners of the + button and of bigger panels (the library) */
+  --edge-pill-radius: 8px;
   /* tab strip + address bar row (Zen's address bar row is 38px) */
   --edge-toolbars-height: calc(var(--edge-strip-height) + 38px);
 }
@@ -212,9 +227,8 @@
   }
   & #tabbrowser-arrowscrollbox-periphery {
     display: flex !important;
-    /* the + is as tall as a tab's hover pill and centred on the tabs (which
-       start 4px below the strip's top), so it sits exactly where a hovered
-       tab's highlight would: 3px from the bottom, and 3px after the last tab */
+    /* centred on the tabs (which start below the strip's top), one tab gap
+       after the last tab, like Chrome's */
     align-items: center !important;
     padding-top: calc(var(--edge-strip-height) - var(--edge-tab-height)) !important;
     padding-bottom: 0 !important;
@@ -228,27 +242,26 @@
     margin: 0 !important;
     padding-inline: 0 !important;
     writing-mode: horizontal-tb !important;
-    /* a 26px square (a tab's hover pill height); its hover background is
-       drawn on the icon */
+    /* Chrome's 28px rounded square; its hover background is drawn on the
+       icon */
     & > #tabs-newtab-button {
-      /* 26px box, 13px icon */
-      width: 26px !important;
-      min-width: 26px !important;
-      height: 26px !important;
+      width: var(--edge-newtab-size) !important;
+      min-width: var(--edge-newtab-size) !important;
+      height: var(--edge-newtab-size) !important;
       min-height: 0 !important;
-      max-height: 26px !important;
+      max-height: var(--edge-newtab-size) !important;
       align-self: center !important;
       margin: 0 !important;
       padding: 0 !important;
       justify-content: center !important;
       align-items: center !important;
       & > .toolbarbutton-icon {
-        width: 26px !important;
-        height: 26px !important;
+        width: var(--edge-newtab-size) !important;
+        height: var(--edge-newtab-size) !important;
         min-height: 0 !important;
-        padding: 6.5px !important;
-        /* same corners as a hovered tab */
+        padding: 7px !important;
         border-radius: var(--edge-pill-radius) !important;
+        corner-shape: round !important;
       }
       & > .toolbarbutton-text {
         display: none !important;
@@ -267,7 +280,8 @@
     /* sit on the bottom of the strip, so the selected tab meets the
        address bar row */
     align-self: flex-end !important;
-    margin: 0 1px !important;
+    /* half of Chrome's 6px gap on each side */
+    margin: 0 calc(var(--edge-tab-gap) / 2) !important;
     padding: 0 !important;
     & .tab-stack,
     & .tab-background {
@@ -276,12 +290,12 @@
       height: 100% !important;
     }
   }
-  /* Inside a tab: the icon and the x sit the same distance (10px) from the
-     tab's left and right edges. The x is a 12px glyph in a 24px button
-     (6px around it), shown on the current tab and on hover, like Edge. */
+  /* Inside a tab, Chrome's spacing: the icon 8px from the tab's left edge,
+     the x's centre 16px from its right edge. The x is a 12px glyph in a
+     20px round button, shown on the current tab and on hover. */
   & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab:not([pinned], [zen-essential]) {
     & .tab-content {
-      padding-inline: 10px 4px !important;
+      padding-inline: 8px 6px !important;
     }
     /* Optical alignment, measured from the drawn pixels: the text sat ~1px
        below the favicon's centre and the speaker icon ~0.5px above it */
@@ -292,12 +306,13 @@
       translate: 0 0.6px !important;
     }
     & .tab-close-button {
-      width: 24px !important;
-      height: 24px !important;
-      min-width: 24px !important;
-      padding: 6px !important;
+      width: 20px !important;
+      height: 20px !important;
+      min-width: 20px !important;
+      padding: 4px !important;
       margin: 0 !important;
-      border-radius: 4px !important;
+      border-radius: 50% !important;
+      corner-shape: round !important;
       box-sizing: border-box !important;
       align-self: center !important;
     }
@@ -403,17 +418,15 @@
       border-radius: var(--edge-tab-radius) !important;
       opacity: 1 !important;
     }
+    /* Chrome's hover: the whole tab, as a rounded rectangle with the tab's
+       10px corners, sitting on the address bar row, in a faint copy of the
+       current tab's colour; fades in and out like Chrome's */
+    & .tab-background {
+      corner-shape: round !important;
+      transition: background-color 0.12s ease-out !important;
+    }
     &:not([selected], [multiselected]):hover .tab-background {
-      background: var(--edge-hover-bg) !important;
-      /* Edge's hover is a floating pill, centred on the tab, that doesn't
-         touch the toolbar. It keeps the same gap (--edge-pill-gap) from the
-         strip's bottom and from the current tab beside it. */
-      height: calc(100% - 2 * var(--edge-pill-gap)) !important;
-      margin-block: var(--edge-pill-gap) !important;
-      /* (the tabs' own 1px margins make up the rest of the side gap) */
-      margin-inline: calc(var(--edge-pill-gap) - 2px) !important;
-      width: calc(100% - 2 * (var(--edge-pill-gap) - 2px)) !important;
-      border-radius: var(--edge-pill-radius) !important;
+      background: var(--edge-tab-hover-bg) !important;
     }
     &:is([selected], [multiselected]) {
       z-index: 1 !important;
@@ -617,17 +630,20 @@
       pointer-events: none !important;
     }
   }
-  /* Thin separators between unselected tabs, like Edge */
+  /* Separators between tabs, like Chrome's: 2x16px with round ends, in
+     the middle of the gap, and hidden beside the current or hovered tab */
   & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section > .tabbrowser-tab {
     position: relative !important;
   }
   & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section > .tabbrowser-tab:not([selected], :hover, [zen-empty-tab], [hidden]) + .tabbrowser-tab:not([selected], :hover)::before {
     content: "";
     position: absolute;
-    inset-inline-start: -1px;
-    top: 30%;
-    height: 40%;
-    border-inline-start: 1px solid light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.18));
+    inset-inline-start: calc(-1 * var(--edge-tab-gap) / 2 - 1px);
+    top: calc(50% - 8px);
+    width: 2px;
+    height: 16px;
+    border-radius: 1px;
+    background: var(--edge-separator);
   }
 
   /* Split view (two pages side by side): Zen puts the pair of tabs in a
@@ -636,8 +652,8 @@
      split icon in front and a thin divider between them. While you're in
      the split, the whole pair is the current tab (tint, rounded top,
      curved feet; the strip's contrast shading goes round all of it) and
-     your page's title is the bright one. Otherwise it sits on one pill
-     (stronger on hover) with the tabs' 7.5px corners. No colours of its
+     your page's title is the bright one. Otherwise the pair always shows
+     the hover fill (stronger when hovered), so it reads as one tab. No colours of its
      own: everything comes from the theme, as for single tabs. (Designed
      in Figma: "Zen Edge tabs: split view markers", page "Split view v2",
      option 3. #navigator-toolbox #tabbrowser-tabs so these outrank the
@@ -650,7 +666,7 @@
     max-width: calc(2 * var(--edge-tab-width)) !important;
     height: var(--edge-tab-height) !important;
     align-self: flex-end !important;
-    margin: 0 1px !important;
+    margin: 0 calc(var(--edge-tab-gap) / 2) !important;
     padding: 0 !important;
     & > .tab-group-label-container {
       display: none !important;
@@ -703,7 +719,7 @@
           height: 40% !important;
           transform: none !important;
           background: none !important;
-          border-inline-end: 1px solid light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.18)) !important;
+          border-inline-end: 1px solid var(--edge-separator) !important;
         }
       }
       /* the split icon, before the first page (in the tab's text colour;
@@ -720,23 +736,21 @@
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='0.75' y='1.75' width='10.5' height='8.5' rx='2' fill='none' stroke='black' stroke-width='1.2'/%3E%3Cline x1='6' y1='2' x2='6' y2='10' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") center / 12px 12px no-repeat !important;
       }
     }
-    /* elsewhere: the pair always sits on a pill (the hover pill's place,
-       with the tab's corner radius), a little stronger on hover */
+    /* elsewhere: the pair always has a hovered tab's fill (the whole tab,
+       10px corners), a little stronger when hovered */
     &:not(:has(.tabbrowser-tab[selected])) > .tab-group-container::before {
       content: "" !important;
       display: block !important;
       position: absolute !important;
-      /* top: just below the other tabs' tops (1px); bottom: the usual gap
-         above the address bar row */
-      inset: 1px calc(var(--edge-pill-gap) - 2px) var(--edge-pill-gap) !important;
+      inset: 0 !important;
       z-index: -1 !important;
-      border-radius: var(--edge-tab-foot) !important;
+      border-radius: var(--edge-tab-radius) !important;
       corner-shape: round !important;
-      background: var(--edge-hover-bg) !important;
+      background: var(--edge-tab-hover-bg) !important;
       pointer-events: none !important;
     }
     &:not(:has(.tabbrowser-tab[selected])):hover > .tab-group-container::before {
-      background: linear-gradient(var(--edge-hover-bg), var(--edge-hover-bg)), var(--edge-hover-bg) !important;
+      background: linear-gradient(var(--edge-tab-hover-bg), var(--edge-tab-hover-bg)), var(--edge-tab-hover-bg) !important;
     }
     /* you're in the split: the pair is the current tab */
     &:has(.tabbrowser-tab[selected]) > .tab-group-container {
@@ -880,7 +894,7 @@
     right: var(--edge-page-gap) !important;
     scale: -1 1 !important;
     height: auto !important;
-    border-radius: var(--edge-pill-radius) !important;
+    border-radius: var(--edge-card-radius) !important;
     overflow: hidden !important;
     /* Zen leaves it see-through (the sidebar used to sit behind it);
        over a page it needs its own background: Zen's window colour */
@@ -958,14 +972,14 @@
     corner-shape: round !important;
   }
   /* Media's placeholder tiles: Zen's tile mask, with corners that come
-     out at 7.5px (the mask is drawn 150/122 bigger: 6.1 x 1.23) */
+     out at 10px, a tab's (the mask is drawn 150/122 bigger: 8.13 x 1.23) */
   & .zen-library-media-skeleton::before {
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 122 122'%3E%3Crect x='6' y='6' width='110' height='110' rx='6.1'/%3E%3C/svg%3E") !important;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 122 122'%3E%3Crect x='6' y='6' width='110' height='110' rx='8.13'/%3E%3C/svg%3E") !important;
   }
   /* Media's sign-up card and the Spaces cards: big containers, so the
-     panel's own 10.5px; the card's button a tab's 7.5px */
+     page card's 10px; the card's button a tab's corners */
   & :is(.zen-library-media-opt-in, .zen-library-space, .zen-library-space::before) {
-    border-radius: var(--edge-pill-radius) !important;
+    border-radius: var(--edge-card-radius) !important;
     corner-shape: round !important;
   }
   & .zen-library-media-opt-in-button {
@@ -1015,7 +1029,7 @@
 
   /* Toolbar buttons (back, forward, reload, ..., library, +): round hovers
      like Chrome's, the same 28px size everywhere */
-  & :is(#nav-bar, #navigator-toolbox) toolbarbutton:not(#urlbar *, .tabbrowser-tab *, .zen-media-controls-hbox *, #tabs-newtab-button) {
+  & :is(#nav-bar, #navigator-toolbox) toolbarbutton:not(#urlbar *, .tabbrowser-tab *, .zen-media-controls-hbox *, #tabs-newtab-button, #tabbrowser-tabs *) {
     & > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
       width: 28px !important;
       height: 28px !important;
@@ -1023,9 +1037,6 @@
       border-radius: 50% !important;
       corner-shape: round !important;
     }
-  }
-  & #tabs-newtab-button > .toolbarbutton-icon {
-    border-radius: 50% !important;
   }
 
   /* Bookmarks bar: same left/right inset as the rows above, and each
@@ -1201,4 +1212,17 @@
   height: auto !important;
   max-height: none !important;
   overflow: visible !important;
+}
+
+/* Zen's download box (the library icon a download flies to in the
+   bottom-left corner when no library or downloads button is on screen):
+   Zen makes it click-through; the script opens Downloads when it's
+   clicked, so make it clickable while the script is running */
+:root[edge-download-box] .zen-download-box-animation {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  -moz-window-dragging: no-drag !important;
+  &:hover {
+    filter: brightness(1.15) !important;
+  }
 }

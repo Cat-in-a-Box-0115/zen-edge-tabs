@@ -12,12 +12,13 @@ Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Mic
 
 ![Library panel open on Downloads, on the right side](images/library.png)
 
-- Edge-style tab strip: the current tab joins the page below it with rounded "feet". Other tabs get a rounded hover pill.
+- Chrome/Edge tab shapes, taken from Chromium's own code: 208px tabs with 10px corners and a 6px gap, a short rounded separator between them, the current tab joining the address bar row with 12px curved feet, and the whole tab lighting up on hover.
 - Drag tabs left and right to reorder them, with a drop marker. Dragging a tab out of the window shows a preview card.
 - Split view (two tabs in one window) is drawn as a single tab with a split icon and a divider.
 - Folders, essentials and pinned tabs fit the horizontal strip.
 - The library panel (Downloads, Media, Spaces, History…) is restyled and opens from the right side.
 - Chrome-style toolbar row: a pill address bar, round button hovers, bookmark chips, and the page as a card with rounder corners and a thin edge.
+- When Zen shows its download box in the bottom-left corner (no library button on screen), clicking it opens Downloads (needs the script).
 - Little Zen (Zen 1.25's pop-up window for links from other apps) is left in Zen's own layout, so its buttons don't collide.
 - No hard-coded colours. Everything follows your Zen theme.
 

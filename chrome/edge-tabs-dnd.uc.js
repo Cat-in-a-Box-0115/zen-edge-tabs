@@ -740,6 +740,30 @@
     update();
   }
 
+  // 11) Zen's download box: when Zen can't see a library or downloads
+  //     button, a new download flies to a small library icon in the
+  //     bottom-left corner instead, which does nothing when clicked. Make
+  //     it open the library on Downloads (userChrome.css makes it clickable
+  //     once edge-download-box is set).
+  function openDownloadsFromBox() {
+    document.documentElement.setAttribute("edge-download-box", "");
+    const pickDownloads = () =>
+      document.querySelector('.zen-library-tab[data-section="downloads"]')?.click();
+    document.addEventListener("click", event => {
+      if (event.button !== 0 || !event.target.closest?.(".zen-download-box-animation")) {
+        return;
+      }
+      event.stopPropagation();
+      if (document.querySelector("zen-library")?.hasAttribute("open")) {
+        pickDownloads();
+        return;
+      }
+      document.getElementById("cmd_zenToggleLibrary")?.doCommand();
+      // the library fills itself in as it opens
+      requestAnimationFrame(() => requestAnimationFrame(pickDownloads));
+    }, true);
+  }
+
   // Zen may create its theme picker a little later: try every second for
   // up to 30 seconds
   function whenThemePickerReady(hook) {
@@ -763,6 +787,7 @@
     lockTabWidthsWhileClosing();
     measurePinnedArea();
     markDropsFromOtherWindows();
+    openDownloadsFromBox();
     whenThemePickerReady(homeImage);
     whenThemePickerReady(sliders);
     whenThemePickerReady(placeThemePicker);
