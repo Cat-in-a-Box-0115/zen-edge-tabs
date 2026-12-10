@@ -39,7 +39,11 @@
   /* One inset for the left and right edges of everything: the tab strip,
      the address bar row and the page all line up with it */
   --edge-inset: 8px;
-  --edge-page-gap: var(--edge-inset);
+  /* the window colour round the page: a little less than the inset, so
+     the page's scrollbar sits nearer the window edge instead of looking
+     like part of a frame (8px hid it; 4px was too thin). 6px is a whole
+     number of screen pixels at 150%, so the page's edge line stays crisp. */
+  --edge-page-gap: 6px;
   /* room left of the first tab: Chrome and Edge have their 28px tab search
      button there (first tab ~40px in); with nothing there, 8px put the
      first tab against the screen edge. 25px puts the first tab's edge
