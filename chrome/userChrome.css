@@ -1065,9 +1065,11 @@
     box-shadow: 0 0 0 var(--edge-hairline-width) var(--edge-hairline), 0 2px 8px rgba(0, 0, 0, 0.18) !important;
     /* Zen 1.25 divides --zen-webview-border-radius by 2.3 (its squircle
        factor) and draws a round corner, so the card's corners came out
-       4.35px: set them directly */
-    border-radius: var(--edge-card-radius) !important;
-    corner-shape: round !important;
+       4.35px: set them directly. A squircle (G2: the curve eases into the
+       straight edges, no kink where a circle meets them); 20px looks about
+       as big as a 14px round corner. */
+    border-radius: 20px !important;
+    corner-shape: squircle !important;
   }
 
   /* Address bar at rest: a pill. Only its background's corners change, and
