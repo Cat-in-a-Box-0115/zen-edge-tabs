@@ -32,7 +32,7 @@ Tested on Zen 1.25.1b on Windows 11 (125% scaling, maximized and in Little Zen) 
 
 1. In Zen, open `about:support` and click **Open Folder** next to *Profile Folder*.
 2. Copy everything in this repo's `chrome\` folder into the profile's `chrome\` folder (create it if it isn't there). If you already have a `userChrome.css`, merge the two files.
-3. In `about:config`, make sure `toolkit.legacyUserProfileCustomizations.stylesheets` is `true`.
+3. Copy `profile\user.js` into the profile folder itself (next to `prefs.js`, not into `chrome\`). It turns on `userChrome.css` and sets the Zen options this layout needs (multi-toolbar, address bar results in place, a real New Tab page, bookmarks bar on the start page, and full-size page scrollbars). If you already have a `user.js`, add its lines to yours.
 4. For drag-to-reorder and the tear-off preview, install the loader: right-click `loader\install-loader.ps1` and choose **Run with PowerShell**. It asks for admin rights because it copies two small files into `C:\Program Files\Zen Browser`.
 5. Restart Zen.
 
@@ -43,6 +43,7 @@ A Zen update or reinstall can remove the loader. Run `install-loader.ps1` again 
 ## Uninstall
 
 - Delete `userChrome.css`, `edge-tabs-dnd.uc.js` and `edge-tabs.manifest` from the profile's `chrome\` folder.
+- Delete `user.js` from the profile folder (or the lines it added to yours).
 - Remove the loader: run `loader\install-loader.ps1 -Uninstall` in PowerShell.
 - Restart Zen.
 
@@ -59,5 +60,6 @@ A Zen update or reinstall can remove the loader. Run `install-loader.ps1` again 
 | `chrome/userChrome.css` | profile `chrome\` |
 | `chrome/edge-tabs-dnd.uc.js` | profile `chrome\` |
 | `chrome/edge-tabs.manifest` | profile `chrome\` |
+| `profile/user.js` | profile folder |
 | `loader/config.js` | `C:\Program Files\Zen Browser\` (copied by the installer) |
 | `loader/defaults/pref/config-prefs.js` | `C:\Program Files\Zen Browser\defaults\pref\` (copied by the installer) |
