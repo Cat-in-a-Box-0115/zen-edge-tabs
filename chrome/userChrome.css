@@ -496,10 +496,6 @@
       }
     }
   }
-  /* Room for the first tab's left foot */
-  & #navigator-toolbox #tabbrowser-tabs .zen-workspace-normal-tabs-section {
-    padding-inline-start: var(--edge-tab-foot) !important;
-  }
   /* Essentials (Zen's favourites): small icon tiles at the start of the
      strip. Zen's box for them is sized for the sidebar (fixed width, no
      height), so size it to its tiles here. */
@@ -650,9 +646,14 @@
      or pinned tabs before them), the first tab's foot sits in the left
      room (--edge-left-safe-zone), so the tab itself starts that far in.
      (It used to line up with the back button, 8px in: too close to the
-     screen edge.) */
+     screen edge.) The room goes inside the tab strip's scroll boxes, not
+     on the toolbox: they clip, and the current first tab's foot sticks
+     out 12px to the left of the tab, so the toolbox's padding cut it off. */
   & #navigator-toolbox:not(:has(#zen-sidebar-top-buttons-customization-target > :is(toolbarbutton, toolbaritem):not([hidden]))):not(:has(.zen-essentials-container > .tabbrowser-tab:not([hidden]))):not(:has(zen-workspace[active] .zen-workspace-pinned-tabs-section > .tabbrowser-tab:not([hidden]))) {
-    padding-inline-start: calc(var(--edge-left-safe-zone) - var(--edge-tab-foot)) !important;
+    padding-inline-start: 0 !important;
+    & #tabbrowser-tabs .zen-workspace-tabs-section.zen-workspace-normal-tabs-section {
+      padding-inline-start: calc(var(--edge-left-safe-zone) - var(--edge-tab-foot)) !important;
+    }
   }
   /* A tab being dragged slides along the strip (moved by the script);
      the mouse goes through it to the tabs underneath */
