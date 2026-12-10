@@ -1052,6 +1052,11 @@
   --zen-webview-border-radius: var(--edge-card-radius);
   & #tabbrowser-tabpanels .browserSidebarContainer {
     box-shadow: 0 0 0 1px var(--edge-hairline), 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+    /* Zen 1.25 divides --zen-webview-border-radius by 2.3 (its squircle
+       factor) and draws a round corner, so the card's corners came out
+       4.35px: set them directly */
+    border-radius: var(--edge-card-radius) !important;
+    corner-shape: round !important;
   }
 
   /* Address bar at rest: a pill. Only its background's corners change, and
