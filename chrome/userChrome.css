@@ -18,9 +18,11 @@
    through Windows UI Automation): 39x33. */
 
 :root {
-  /* the tab (32px) plus Chrome's 6px of strip above it, and a pixel */
-  --edge-strip-height: 39px;
-  --edge-tab-height: 32px;
+  /* the tab plus Chrome's 6px of strip above it, and a pixel. Chrome's
+     tab is 32px; 4px taller here, so titles sit a little further from the
+     tab's top edge (on a dark strip Chrome's height read as cramped) */
+  --edge-strip-height: 43px;
+  --edge-tab-height: 36px;
   /* a tab's width without its feet, and the gap between two tabs (Chrome:
      232px with 12px feet that overlap, so 208px tabs 6px apart) */
   --edge-tab-width: 208px;
@@ -38,7 +40,11 @@
      the address bar row and the page all line up with it */
   --edge-inset: 8px;
   --edge-page-gap: var(--edge-inset);
-  --edge-left-safe-zone: var(--edge-inset);
+  /* room left of the first tab: Chrome and Edge have their 28px tab search
+     button there (first tab ~40px in); with nothing there, 8px put the
+     first tab against the screen edge. 25px puts the first tab's edge
+     16px in (its 12px foot sits in this room). */
+  --edge-left-safe-zone: 25px;
   /* Edge colours: the tab strip is the window colour, and the address
      bar row and the selected tab share one lighter tint, so the selected
      tab reads as part of the toolbar. A tint (not a fixed colour) so it
@@ -641,10 +647,12 @@
     overflow: hidden !important;
   }
   /* When the tabs are the first thing in the strip (no buttons, essentials
-     or pinned tabs before them), the first tab lines up with the back
-     button below, and its foot sits in the margin */
+     or pinned tabs before them), the first tab's foot sits in the left
+     room (--edge-left-safe-zone), so the tab itself starts that far in.
+     (It used to line up with the back button, 8px in: too close to the
+     screen edge.) */
   & #navigator-toolbox:not(:has(#zen-sidebar-top-buttons-customization-target > :is(toolbarbutton, toolbaritem):not([hidden]))):not(:has(.zen-essentials-container > .tabbrowser-tab:not([hidden]))):not(:has(zen-workspace[active] .zen-workspace-pinned-tabs-section > .tabbrowser-tab:not([hidden]))) {
-    padding-inline-start: calc(var(--edge-inset) - var(--edge-tab-foot)) !important;
+    padding-inline-start: calc(var(--edge-left-safe-zone) - var(--edge-tab-foot)) !important;
   }
   /* A tab being dragged slides along the strip (moved by the script);
      the mouse goes through it to the tabs underneath */
