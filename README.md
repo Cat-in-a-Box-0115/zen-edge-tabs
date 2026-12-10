@@ -32,7 +32,7 @@ Tested on Zen 1.25.1b on Windows 11 (125% scaling, maximized and in Little Zen) 
 
 1. In Zen, open `about:support` and click **Open Folder** next to *Profile Folder*.
 2. Copy everything in this repo's `chrome\` folder into the profile's `chrome\` folder (create it if it isn't there). If you already have a `userChrome.css`, merge the two files.
-3. Copy `profile\user.js` into the profile folder itself (next to `prefs.js`, not into `chrome\`). It turns on `userChrome.css` and sets the Zen options this layout needs (multi-toolbar, address bar results in place, a real New Tab page, bookmarks bar on the start page, and full-size page scrollbars). If you already have a `user.js`, add its lines to yours.
+3. Copy `profile\user.js` into the profile folder itself (next to `prefs.js`, not into `chrome\`). It turns on `userChrome.css` and sets the Zen options this layout needs (multi-toolbar, address bar results in place, a real New Tab page, the bookmarks bar on the start page, and a slightly bigger thin page scrollbar). If you already have a `user.js`, add its lines to yours.
 4. For drag-to-reorder and the tear-off preview, install the loader: right-click `loader\install-loader.ps1` and choose **Run with PowerShell**. It asks for admin rights because it copies two small files into `C:\Program Files\Zen Browser`.
 5. Restart Zen.
 
