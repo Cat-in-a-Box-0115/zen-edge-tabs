@@ -1083,6 +1083,12 @@
     padding-inline: calc(var(--edge-inset) - 2px) !important;
     padding-block: 0 4px !important;
     min-height: 32px !important;
+    /* hidden (pages other than the new tab page, with "Only show on New
+       Tab"): take no room. The min-height above kept a 32px empty band. */
+    &[collapsed] {
+      min-height: 0 !important;
+      padding-block: 0 !important;
+    }
   }
   & #PersonalToolbar toolbarbutton.bookmark-item {
     height: 26px !important;
@@ -1246,7 +1252,8 @@
    setting (the script marks it), so "Never" still means never. */
 :root[edge-bookmarks-newtab]:has(#tabbrowser-tabs .tabbrowser-tab[zen-empty-tab][selected]) #PersonalToolbar[collapsed] {
   visibility: visible !important;
-  min-height: var(--bookmarks-toolbar-height, 30px) !important;
+  min-height: 32px !important;
+  padding-block: 0 4px !important;
   height: auto !important;
   max-height: none !important;
   overflow: visible !important;
@@ -1287,9 +1294,15 @@
 :root[edge-home-page]:not([zen-little-window], [customizing]) #edge-home {
   display: flex;
 }
-/* Zen's floating search box sits over the page; the start page stays put
-   under it but can't be clicked through it */
+/* Zen's floating search (Zen 1.25: with its logo above it, opened by a new
+   tab or Ctrl+T) would sit on top of the start page and both read as one
+   cluttered screen: hide the start page while it's open; it comes back
+   when the search closes */
+#edge-home {
+  transition: opacity 0.12s ease;
+}
 :root:has(#urlbar[zen-floating-urlbar="true"][breakout-extend]) #edge-home {
+  opacity: 0;
   pointer-events: none;
 }
 :root[style*="--edge-home-image"] #edge-home {
@@ -1297,23 +1310,6 @@
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
 }
 
-/* the picture: a scalloped "cookie", like Chrome's account picture */
-#edge-home .edge-home-avatar {
-  width: 112px;
-  height: 112px;
-  margin-bottom: 22px;
-  clip-path: polygon(50.00% 0.00%, 53.25% 0.49%, 56.35% 1.80%, 59.23% 3.60%, 61.95% 5.41%, 64.64% 6.87%, 67.48% 7.81%, 70.57% 8.30%, 73.88% 8.65%, 77.22% 9.26%, 80.33% 10.47%, 82.94% 12.44%, 84.89% 15.11%, 86.23% 18.23%, 87.20% 21.46%, 88.15% 24.51%, 89.40% 27.25%, 91.15% 29.71%, 93.32% 32.06%, 95.63% 34.51%, 97.66% 37.23%, 99.00% 40.25%, 99.40% 43.50%, 98.90% 46.80%, 97.75% 50.00%, 96.40% 53.04%, 95.28% 55.96%, 94.67% 58.89%, 94.59% 61.95%, 94.80% 65.21%, 94.91% 68.60%, 94.50% 71.95%, 93.30% 75.00%, 91.26% 77.57%, 88.57% 79.59%, 85.57% 81.19%, 82.64% 82.64%, 80.03% 84.24%, 77.80% 86.23%, 75.83% 88.66%, 73.88% 91.35%, 71.67% 93.95%, 69.07% 96.04%, 66.06% 97.31%, 62.77% 97.66%, 59.40% 97.26%, 56.12% 96.49%, 53.00% 95.78%, 50.00% 95.50%, 47.00% 95.78%, 43.88% 96.49%, 40.60% 97.26%, 37.23% 97.66%, 33.94% 97.31%, 30.93% 96.04%, 28.33% 93.95%, 26.13% 91.35%, 24.17% 88.66%, 22.20% 86.23%, 19.97% 84.24%, 17.36% 82.64%, 14.43% 81.19%, 11.43% 79.59%, 8.74% 77.57%, 6.70% 75.00%, 5.50% 71.95%, 5.09% 68.60%, 5.20% 65.21%, 5.41% 61.95%, 5.33% 58.89%, 4.72% 55.96%, 3.60% 53.04%, 2.25% 50.00%, 1.10% 46.80%, 0.60% 43.50%, 1.00% 40.25%, 2.34% 37.23%, 4.37% 34.51%, 6.68% 32.06%, 8.85% 29.71%, 10.60% 27.25%, 11.85% 24.51%, 12.80% 21.46%, 13.77% 18.23%, 15.11% 15.11%, 17.06% 12.44%, 19.67% 10.47%, 22.78% 9.26%, 26.12% 8.65%, 29.43% 8.30%, 32.52% 7.81%, 35.36% 6.87%, 38.05% 5.41%, 40.77% 3.60%, 43.65% 1.80%, 46.75% 0.49%);
-  background: light-dark(#e6e6ea, #2c2c30);
-  & > img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  &[logo] > img {
-    padding: 22px;
-    box-sizing: border-box;
-  }
-}
 #edge-home .edge-home-title {
   font-size: 28px;
   font-weight: 600;

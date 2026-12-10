@@ -613,10 +613,26 @@
     const name = Services.prefs.getStringPref(HOME_PREF, "");
     return /^edge-home-image-\d+\.\w+$/.test(name) ? name : "";
   };
+  // The copy can go missing (the chrome folder replaced or cleaned out).
+  // Then use no picture at all: with one set, the start page is see-through
+  // and Zen's own new tab page would show through it.
+  const homeFileExists = name => {
+    try {
+      const f = Services.dirsvc.get("UChrm", Ci.nsIFile);
+      f.append(name);
+      return f.exists();
+    } catch (e) {
+      return false;
+    }
+  };
   function watchHomeImage() {
     const root = document.documentElement;
     const apply = () => {
-      const name = homeName();
+      let name = homeName();
+      if (name && !homeFileExists(name)) {
+        console.warn(`Edge tabs: home picture ${name} is missing from the chrome folder; showing none`);
+        name = "";
+      }
       if (name) {
         root.style.setProperty("--edge-home-image", `url("chrome://edgetabs/content/${encodeURIComponent(name)}")`);
       } else {
@@ -779,7 +795,7 @@
     }, true);
   }
 
-  // 12) Start page, laid out like Chrome's account page: a picture, a
+  // 12) Start page, laid out like Chrome's account page (no picture): a
   //     greeting and the date, a search box (clicking it goes to the
   //     address bar, like Chrome's new tab page) and buttons for the
   //     library's sections. Shown over Zen's empty start screen and new tab
@@ -802,10 +818,6 @@
     const home = html("div");
     home.id = "edge-home";
 
-    const avatar = html("div", "edge-home-avatar");
-    const picture = html("img");
-    picture.alt = "";
-    avatar.append(picture);
     const title = html("div", "edge-home-title");
     const sub = html("div", "edge-home-sub");
 
@@ -828,7 +840,7 @@
     chip("Spaces", "spaces", () => openLibrary("spaces"));
     chip("Settings", "settings", () => openPreferences());
 
-    home.append(avatar, title, sub, search, chips);
+    home.append(title, sub, search, chips);
     wrapper.append(home);
 
     // the account picture and name when signed in to sync, otherwise
@@ -836,11 +848,6 @@
     const refresh = () => {
       const account = window.UIState?.get?.() || {};
       const signedIn = account.status === "signed_in";
-      const src = signedIn && account.avatarURL ? account.avatarURL : "chrome://branding/content/about-logo.svg";
-      if (picture.getAttribute("src") !== src) {
-        picture.setAttribute("src", src);
-      }
-      avatar.toggleAttribute("logo", !(signedIn && account.avatarURL));
       const hour = new Date().getHours();
       const greeting = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
       const name = signedIn ? (account.displayName || "").split(" ")[0] : "";

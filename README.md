@@ -16,7 +16,7 @@ Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Chr
 
 - Chrome/Edge tab shapes, taken from Chromium's own code: 208px tabs with 10px corners and a 6px gap, a short rounded separator between them, the current tab joining the address bar row with 12px curved feet, and Chrome's rounded hover pill (stopping 6px above the address bar row). Tab icons and titles sit in the middle of that pill, and the buttons at both ends of the strip, including the Windows minimise/maximise/close, line up with them.
 - The address bar is a little darker than its row, like Chrome's.
-- A start page on Zen's empty tab and new tab pages, laid out like Chrome's account page: picture (your account's when signed in to sync, else Zen's logo), greeting and date, a search box that goes to the address bar, and buttons for Downloads, History, Spaces and Settings (needs the script).
+- A start page on Zen's empty tab and new tab pages, laid out like Chrome's new tab page: greeting and date, a search box that goes to the address bar, and buttons for Downloads, History, Spaces and Settings (needs the script).
 - Drag tabs left and right to reorder them, with a drop marker. Dragging a tab out of the window shows a preview card.
 - Split view (two tabs in one window) is drawn as a single tab with a split icon and a divider.
 - Folders, essentials and pinned tabs fit the horizontal strip.
