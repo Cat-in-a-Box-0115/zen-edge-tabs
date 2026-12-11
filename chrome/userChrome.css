@@ -240,6 +240,9 @@
     /* the pinned area's real width comes from the script (it can hold
        folders); without it, count pinned tabs */
     width: calc(100cqw - var(--edge-newtab-room) - var(--edge-pinned-width, calc(var(--edge-pinned) * (var(--edge-pinned-tab-width) + 2px)))) !important;
+    /* room for the first normal tab's left curved foot (even when pinned
+       tabs, essentials or top buttons precede it) */
+    padding-inline-start: var(--edge-tab-foot) !important;
     overflow-x: auto !important;
     overflow-y: hidden !important;
     scrollbar-width: none !important;
@@ -398,8 +401,7 @@
   /* left of the current tab, minus the left foot's solid part */
   & #navigator-toolbox::before {
     left: 0 !important;
-    /* (--edge-drag-shift: how far the script has slid a dragged tab) */
-    right: calc(anchor(--edge-current-tab left, 0px) - var(--edge-drag-shift, 0px)) !important;
+    right: anchor(--edge-current-tab left, 0px) !important;
     mask-image:
       linear-gradient(black, black),
       linear-gradient(black, black),
@@ -412,7 +414,7 @@
   }
   /* right of the current tab, minus the right foot's solid part */
   & #navigator-toolbox::after {
-    left: calc(anchor(--edge-current-tab right, 100vw) + var(--edge-drag-shift, 0px)) !important;
+    left: anchor(--edge-current-tab right, 100vw) !important;
     right: 0 !important;
     mask-image:
       linear-gradient(black, black),
@@ -426,8 +428,8 @@
   }
   /* above the current tab, including the corners outside its rounding */
   & #titlebar::before {
-    left: calc(anchor(--edge-current-tab left, 100vw) + var(--edge-drag-shift, 0px)) !important;
-    right: calc(anchor(--edge-current-tab right, 0px) - var(--edge-drag-shift, 0px)) !important;
+    left: anchor(--edge-current-tab left, 100vw) !important;
+    right: anchor(--edge-current-tab right, 0px) !important;
     bottom: calc(anchor(--edge-current-tab top, 100vh) - var(--edge-tab-radius)) !important;
     mask-image:
       linear-gradient(black, black),
@@ -438,6 +440,73 @@
       var(--edge-tab-radius) var(--edge-tab-radius),
       var(--edge-tab-radius) var(--edge-tab-radius) !important;
     mask-position: top left, bottom left, bottom right !important;
+  }
+  /* While dragging with Tab contrast on, hide the anchor-positioned pseudo-
+     elements and slide a tiny 3-div leaf overlay (#edge-drag-shade) on the
+     GPU with translate3d — zero :root restyle, zero anchor() reflow. */
+  & #navigator-toolbox[edge-drag-shade]::before,
+  & #navigator-toolbox[edge-drag-shade]::after,
+  & #navigator-toolbox[edge-drag-shade] #titlebar::before {
+    visibility: hidden !important;
+  }
+  & #edge-drag-shade {
+    display: none;
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    will-change: transform !important;
+    & > div {
+      position: absolute !important;
+      background: rgba(0, 0, 0, var(--edge-strip-shade, 0)) !important;
+      mask-repeat: no-repeat !important;
+    }
+    & > .edge-shade-left {
+      top: 0 !important;
+      bottom: 0 !important;
+      left: -100vw !important;
+      mask-image:
+        linear-gradient(black, black),
+        linear-gradient(black, black),
+        radial-gradient(circle at 0 0, black calc(var(--edge-tab-foot) - 0.5px), transparent var(--edge-tab-foot)) !important;
+      mask-size:
+        100% calc(100% - var(--edge-tab-foot)),
+        calc(100% - var(--edge-tab-foot)) var(--edge-tab-foot),
+        var(--edge-tab-foot) var(--edge-tab-foot) !important;
+      mask-position: top left, bottom left, bottom right !important;
+    }
+    & > .edge-shade-right {
+      top: 0 !important;
+      bottom: 0 !important;
+      mask-image:
+        linear-gradient(black, black),
+        linear-gradient(black, black),
+        radial-gradient(circle at 100% 0, black calc(var(--edge-tab-foot) - 0.5px), transparent var(--edge-tab-foot)) !important;
+      mask-size:
+        100% calc(100% - var(--edge-tab-foot)),
+        calc(100% - var(--edge-tab-foot)) var(--edge-tab-foot),
+        var(--edge-tab-foot) var(--edge-tab-foot) !important;
+      mask-position: top left, bottom right, bottom left !important;
+    }
+    & > .edge-shade-top {
+      top: 0 !important;
+      mask-image:
+        linear-gradient(black, black),
+        radial-gradient(circle at 100% 100%, transparent calc(var(--edge-tab-radius) - 0.5px), black var(--edge-tab-radius)),
+        radial-gradient(circle at 0 100%, transparent calc(var(--edge-tab-radius) - 0.5px), black var(--edge-tab-radius)) !important;
+      mask-size:
+        100% calc(100% - var(--edge-tab-radius)),
+        var(--edge-tab-radius) var(--edge-tab-radius),
+        var(--edge-tab-radius) var(--edge-tab-radius) !important;
+      mask-position: top left, bottom left, bottom right !important;
+    }
+  }
+  & #navigator-toolbox[edge-drag-shade] #edge-drag-shade {
+    display: block !important;
+  }
+  & #navigator-toolbox[edge-drag-shade="neighbour"] #edge-drag-shade {
+    transition: transform 150ms cubic-bezier(0.2, 0, 0, 1) !important;
   }
   /* (not the copy Zen makes as the picture under the mouse while dragging) */
   & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab:not([zen-essential], [drag-image]) {
@@ -665,16 +734,26 @@
       padding-inline-start: calc(var(--edge-left-safe-zone) - var(--edge-tab-foot)) !important;
     }
   }
-  /* A tab being dragged slides along the strip (moved by the script);
-     the mouse goes through it to the tabs underneath */
-  & .tabbrowser-tab[edge-sliding] {
+  /* A tab being dragged slides along the strip on the GPU; neighbours
+     smoothly slide aside to open a gap, like Edge/Chrome. The mouse goes
+     through the moving tab to the stationary hit-boxes underneath. */
+  & :is(.tabbrowser-tab, tab-group[split-view-group])[edge-sliding] {
     z-index: 3 !important;
-    & .tab-stack {
+    & > .tab-stack,
+    & > .tab-group-container {
       pointer-events: none !important;
+      will-change: transform !important;
     }
   }
-  & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab[edge-covered]::before {
-    visibility: hidden !important;
+  & #navigator-toolbox[edge-dragging] {
+    & .zen-workspace-normal-tabs-section > .tabbrowser-tab:not([edge-sliding]) > .tab-stack,
+    & .zen-workspace-normal-tabs-section > tab-group[split-view-group]:not([edge-sliding]) > .tab-group-container {
+      transition: transform 150ms cubic-bezier(0.2, 0, 0, 1) !important;
+      will-change: transform !important;
+    }
+    & #tabbrowser-tabs .zen-workspace-normal-tabs-section > .tabbrowser-tab::before {
+      visibility: hidden !important;
+    }
   }
   /* Separators between tabs, like Chrome's: 2x16px with round ends, in
      the middle of the gap, and hidden beside the current or hovered tab */
@@ -1305,6 +1384,7 @@
   color: light-dark(#1f1f21, #ececee);
   font-family: system-ui, sans-serif;
   -moz-window-dragging: no-drag;
+  transition: opacity 0.12s ease;
 }
 :root:not([zen-little-window], [customizing]):has(#tabbrowser-tabs .tabbrowser-tab[zen-empty-tab][selected]) #edge-home,
 :root[edge-home-page]:not([zen-little-window], [customizing]) #edge-home {
@@ -1314,9 +1394,6 @@
    tab or Ctrl+T) would sit on top of the start page and both read as one
    cluttered screen: hide the start page while it's open; it comes back
    when the search closes */
-#edge-home {
-  transition: opacity 0.12s ease;
-}
 :root:has(#urlbar[zen-floating-urlbar="true"][breakout-extend]) #edge-home {
   opacity: 0;
   pointer-events: none;

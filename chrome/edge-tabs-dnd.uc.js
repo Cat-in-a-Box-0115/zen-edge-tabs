@@ -22,10 +22,12 @@
   }
 
   // The horizontal layout is on screen when userChrome.css has turned the
-  // window into a column (tabs above the page). That stays false in
-  // "Single toolbar", compact mode, customize mode and fullscreen.
-  const horizontal = () =>
-    getComputedStyle(document.getElementById("browser")).flexDirection === "column";
+  // window into a column (tabs above the page). Match the exact :root
+  // selector from userChrome.css directly — avoids getComputedStyle, which
+  // would force a synchronous style flush ~10x per dragover event.
+  const HORIZONTAL_SELECTOR =
+    ':not([zen-single-toolbar="true"], [zen-compact-mode="true"], [inDOMFullscreen="true"], [customizing], [zen-little-window])';
+  const horizontal = () => document.documentElement.matches(HORIZONTAL_SELECTOR);
 
   function patch() {
     const tabs = gBrowser.tabContainer;
@@ -63,6 +65,7 @@
       }
       dnd[name] = function (event, ...rest) {
         inDrag++;
+        const rawScreenX = name === "_animateTabMove" ? event.screenX : 0;
         try {
           if (name === "_animateTabMove") {
             event = pastTheEnd(event);
@@ -71,10 +74,24 @@
         } finally {
           inDrag--;
           if (name === "_animateTabMove") {
-            slideDraggedTabs(event);
+            slideDraggedTabs(event, rawScreenX);
           }
         }
       };
+    }
+
+    // Zen's drop transition animates tabs vertically (translateY) and its
+    // drop-landing helper hides dropped tabs until dragend (intended for
+    // macOS drag-image landing). Skip both in horizontal mode.
+    for (const name of ["handle_drop_transition", "_landDragImageOnElements"]) {
+      const original = dnd[name];
+      if (typeof original === "function") {
+        dnd[name] = function (...args) {
+          if (!horizontal()) {
+            return original.apply(this, args);
+          }
+        };
+      }
     }
 
     // 1b) Like Edge, a dragged tab slides along the strip under the mouse
@@ -125,82 +142,255 @@
         return originalUpdate.call(this, blankImage, 0, 0);
       };
     }
-    const sliding = new Set();
-    function slideDraggedTabs(event) {
+    // 1b+) Smooth Edge/Chrome-style tab dragging:
+    //      - Slide the dragged tab(s) on the GPU with translate3d, glued to
+    //        the exact grab point (event.screenX - dragData.screenX, no jump
+    //        to center) and coalesced to one update per animation frame.
+    //      - Slide neighbour tabs aside to open a gap (pure GPU transform
+    //        with a 150ms CSS transition, updated only when the target slot
+    //        changes), so no tab ever sits underneath the dragged tab.
+    //      - If Tab contrast > 0, move a tiny 3-div leaf overlay
+    //        (#edge-drag-shade) on the GPU instead of mutating :root.
+    const toolbox = document.getElementById("navigator-toolbox");
+    const itemVisual = el =>
+      el.hasAttribute("split-view-group")
+        ? el.querySelector(":scope > .tab-group-container")
+        : el.querySelector(".tab-stack");
+    const stripElement = el =>
+      el?.group?.hasAttribute("split-view-group") ? el.group : el;
+    const getStripItems = () => {
+      const section = toolbox.querySelector(
+        "#tabbrowser-tabs zen-workspace[active] .zen-workspace-normal-tabs-section"
+      );
+      if (!section) {
+        return { section: null, items: [] };
+      }
+      const items = [...section.children].filter(
+        el =>
+          !el.hidden &&
+          (el.classList.contains("tabbrowser-tab") || el.hasAttribute("split-view-group")) &&
+          !el.hasAttribute("zen-empty-tab")
+      );
+      return { section, items };
+    };
+
+    let dragShade = null;
+    function ensureDragShade() {
+      if (dragShade) {
+        return dragShade;
+      }
+      const HTML = "http://www.w3.org/1999/xhtml";
+      const wrap = document.createElementNS(HTML, "div");
+      wrap.id = "edge-drag-shade";
+      const left = document.createElementNS(HTML, "div");
+      left.className = "edge-shade-left";
+      const right = document.createElementNS(HTML, "div");
+      right.className = "edge-shade-right";
+      const top = document.createElementNS(HTML, "div");
+      top.className = "edge-shade-top";
+      wrap.append(left, right, top);
+      toolbox.appendChild(wrap);
+      dragShade = { wrap, left, right, top };
+      return dragShade;
+    }
+
+    let dragState = null;
+    let rafId = 0;
+    let pendingShift = 0;
+    let pendingDropEl = null;
+    let pendingDropBefore = false;
+
+    function initDragState(tab, data) {
+      const { section, items } = getStripItems();
+      if (!section || !items.length) {
+        return null;
+      }
+      const movingEls = [];
+      const movingSet = new Set();
+      for (const m of data.movingTabs || [tab]) {
+        const el = stripElement(m);
+        if (el && !movingSet.has(el) && items.includes(el)) {
+          movingSet.add(el);
+          movingEls.push(el);
+        }
+      }
+      if (!movingEls.length) {
+        return null;
+      }
+      const bounds = el => window.windowUtils.getBoundsWithoutFlushing(el);
+      const origIndices = movingEls.map(el => items.indexOf(el));
+      const origFirst = Math.min(...origIndices);
+      const origLast = Math.max(...origIndices);
+      const firstRect = bounds(items[0]);
+      const lastRect = bounds(items.at(-1));
+      const firstMovingRect = bounds(items[origFirst]);
+      const lastMovingRect = bounds(items[origLast]);
+      const minShift = firstRect.left - firstMovingRect.left;
+      const maxShift = lastRect.right - lastMovingRect.right;
+      // Width of the moving block plus one tab gap (6px) so neighbours open
+      // the exact slot width.
+      const movingSpan = lastMovingRect.right - firstMovingRect.left;
+      const gap = items.length > 1
+        ? Math.max(0, bounds(items[1]).left - bounds(items[0]).right)
+        : 6;
+      const slotWidth = movingSpan + gap;
+
+      const movingVisuals = movingEls.map(el => {
+        el.setAttribute("edge-sliding", "");
+        return itemVisual(el);
+      }).filter(Boolean);
+      const itemVisuals = items.map(itemVisual);
+
+      if (gZenPinnedTabManager._dragIndicator) {
+        gZenPinnedTabManager._dragIndicator.hidden = true;
+      }
+
+      // Set up GPU strip-shade overlay only if Tab contrast slider is > 0
+      let shadeMode = null;
+      let selectedItem = stripElement(gBrowser.selectedTab);
+      if (Services.prefs.getIntPref("edgetabs.contrast", 0) > 0 && selectedItem && items.includes(selectedItem)) {
+        const boxRect = bounds(section);
+        const curRect = bounds(selectedItem);
+        const shade = ensureDragShade();
+        shade.wrap.style.top = `${boxRect.top}px`;
+        shade.wrap.style.height = `${boxRect.height}px`;
+        shade.wrap.style.transform = "translate3d(0px, 0, 0)";
+        shade.left.style.width = `calc(100vw + ${curRect.left}px)`;
+        shade.right.style.left = `${curRect.right}px`;
+        shade.right.style.width = `calc(200vw - ${curRect.right}px)`;
+        shade.top.style.left = `${curRect.left}px`;
+        shade.top.style.width = `${curRect.width}px`;
+        shade.top.style.height = `calc(${curRect.top - boxRect.top}px + var(--edge-tab-radius))`;
+        shadeMode = movingSet.has(selectedItem) ? "moving" : "neighbour";
+        toolbox.setAttribute("edge-drag-shade", shadeMode);
+      }
+
+      toolbox.setAttribute("edge-dragging", "");
+      return {
+        items,
+        itemVisuals,
+        movingEls,
+        movingSet,
+        movingVisuals,
+        origFirst,
+        origLast,
+        minShift,
+        maxShift,
+        slotWidth,
+        lastTargetIndex: origFirst,
+        shadeMode,
+        selectedIndex: selectedItem ? items.indexOf(selectedItem) : -1,
+      };
+    }
+
+    function computeTargetIndex(state, dropEl, dropBefore) {
+      const targetEl = stripElement(dropEl);
+      if (!targetEl || state.movingSet.has(targetEl)) {
+        return state.origFirst;
+      }
+      const idx = state.items.indexOf(targetEl);
+      if (idx < 0) {
+        return state.origFirst;
+      }
+      // Slot index in the strip where the moving block will land
+      if (idx < state.origFirst) {
+        return dropBefore ? idx : idx + 1;
+      }
+      if (idx > state.origLast) {
+        return dropBefore ? idx - 1 : idx;
+      }
+      return state.origFirst;
+    }
+
+    function applyDragFrame() {
+      rafId = 0;
+      const state = dragState;
+      if (!state) {
+        return;
+      }
+      const tx = `translate3d(${pendingShift}px, 0, 0)`;
+      for (const vis of state.movingVisuals) {
+        vis.style.transform = tx;
+      }
+      if (state.shadeMode === "moving" && dragShade) {
+        dragShade.wrap.style.transform = tx;
+      }
+
+      const targetIndex = computeTargetIndex(state, pendingDropEl, pendingDropBefore);
+      if (targetIndex !== state.lastTargetIndex) {
+        state.lastTargetIndex = targetIndex;
+        const { items, itemVisuals, movingSet, origFirst, origLast, slotWidth } = state;
+        let selectedShift = 0;
+        for (let i = 0; i < items.length; i++) {
+          if (movingSet.has(items[i])) {
+            continue;
+          }
+          let dx = 0;
+          if (targetIndex < origFirst && i >= targetIndex && i < origFirst) {
+            dx = slotWidth;
+          } else if (targetIndex > origLast && i > origLast && i <= targetIndex) {
+            dx = -slotWidth;
+          }
+          const vis = itemVisuals[i];
+          if (vis) {
+            vis.style.transform = dx ? `translate3d(${dx}px, 0, 0)` : "";
+          }
+          if (i === state.selectedIndex) {
+            selectedShift = dx;
+          }
+        }
+        if (state.shadeMode === "neighbour" && dragShade) {
+          dragShade.wrap.style.transform = `translate3d(${selectedShift}px, 0, 0)`;
+        }
+      }
+    }
+
+    function slideDraggedTabs(event, rawScreenX) {
       const tab = event.dataTransfer?.mozGetDataAt?.(TAB_DROP_TYPE, 0);
       const data = tab?._dragData;
       if (!horizontal() || !data || tab.pinned || tab.hasAttribute("zen-essential")) {
         return;
       }
-      const shift = Number.isFinite(data.translatePos) ? data.translatePos : 0;
-      // Move the tab's insides, not the tab: Zen measures the tab itself
-      // to work out where it would drop.
-      for (const moving of data.movingTabs || [tab]) {
-        moving.querySelector(".tab-stack")?.style.setProperty("translate", `${shift}px 0`);
-        moving.setAttribute("edge-sliding", "");
-        sliding.add(moving);
+      if (!dragState) {
+        dragState = initDragState(tab, data);
+        if (!dragState) {
+          return;
+        }
       }
-      // The current tab's bright shape is a gap in the strip's darkening,
-      // placed from the tab itself (which stays put): move it along too
-      if (gBrowser.selectedTab.hasAttribute("edge-sliding")) {
-        document.documentElement.style.setProperty("--edge-drag-shift", `${shift}px`);
-      }
-      coverTabsUnder(shift);
-    }
-    // The sliding tab is see-through, so cut away what it covers: the part
-    // of each tab under it, and the separators there.
-    const covered = new Set();
-    const uncover = tab => {
-      tab.querySelector(".tab-stack")?.style.removeProperty("clip-path");
-      tab.removeAttribute("edge-covered");
-    };
-    function coverTabsUnder(shift) {
-      const bounds = el => window.windowUtils.getBoundsWithoutFlushing(el);
-      const cards = [...sliding].map(tab => {
-        const r = bounds(tab);
-        return { left: r.left + shift, right: r.right + shift };
-      });
-      for (const tab of gBrowser.visibleTabs) {
-        if (sliding.has(tab)) {
-          continue;
-        }
-        const r = bounds(tab);
-        // -12px: leaves a current tab's feet alone on the uncut side
-        let left = -12;
-        let right = -12;
-        let separator = false;
-        for (const card of cards) {
-          if (card.left < r.right && card.right > r.left) {
-            if (card.left > r.left) {
-              right = Math.max(right, r.right - card.left);
-            } else {
-              left = Math.max(left, card.right - r.left);
-            }
-          }
-          // (the separator sits in the gap just before the tab)
-          separator ||= card.left < r.left && card.right > r.left - 6;
-        }
-        if (left > -12 || right > -12) {
-          tab.querySelector(".tab-stack")?.style.setProperty("clip-path", `inset(-12px ${right}px -12px ${left}px)`);
-          covered.add(tab);
-        } else if (covered.has(tab)) {
-          tab.querySelector(".tab-stack")?.style.removeProperty("clip-path");
-        }
-        tab.toggleAttribute("edge-covered", separator);
-        if (separator) {
-          covered.add(tab);
-        }
+      // Glue to the exact grab point (event.screenX - data.screenX), clamped
+      // to the strip's normal-tabs range.
+      const rawShift = (Number.isFinite(rawScreenX) ? rawScreenX : event.screenX) - data.screenX;
+      pendingShift = Math.min(Math.max(rawShift, dragState.minShift), dragState.maxShift);
+      pendingDropEl = data.dropElement;
+      pendingDropBefore = !!data.dropBefore;
+      if (!rafId) {
+        rafId = requestAnimationFrame(applyDragFrame);
       }
     }
+
     const stopSliding = () => {
-      document.documentElement.style.removeProperty("--edge-drag-shift");
-      covered.forEach(uncover);
-      covered.clear();
-      for (const tab of sliding) {
-        tab.querySelector(".tab-stack")?.style.removeProperty("translate");
-        tab.removeAttribute("edge-sliding");
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
       }
-      sliding.clear();
+      // Remove dragging attributes FIRST so transitions turn off before
+      // transforms are cleared (no bounce-back animation on drop).
+      toolbox.removeAttribute("edge-dragging");
+      toolbox.removeAttribute("edge-drag-shade");
+      if (dragShade) {
+        dragShade.wrap.style.transform = "";
+      }
+      if (dragState) {
+        for (const el of dragState.movingEls) {
+          el.removeAttribute("edge-sliding");
+        }
+        for (const vis of dragState.itemVisuals) {
+          if (vis) {
+            vis.style.transform = "";
+          }
+        }
+        dragState = null;
+      }
     };
     for (const name of ["handle_drop", "handle_dragend", "handle_dragleave"]) {
       const original = dnd[name];
@@ -286,6 +476,7 @@
     // 2) Before/after the tab under the mouse: its left or right half.
     let lastRect = null;
     let lastBefore = false;
+    let lastOverPinned = false;
     const originalDropsBefore = dnd._dropsBefore;
     if (typeof originalDropsBefore === "function") {
       dnd._dropsBefore = function (event, rect) {
@@ -295,12 +486,14 @@
         }
         lastRect = rect;
         lastBefore = (event.clientX - rect.left) / rect.width <= 0.5;
+        lastOverPinned = !!event.target?.closest?.(".zen-workspace-pinned-tabs-section");
         return lastBefore;
       };
     }
 
-    // 3) The drop marker: a vertical line at that edge of the tab, using
-    //    the vertical style Zen already has for its marker.
+    // 3) The drop marker: hidden while normal tabs are sliding aside in the
+    //    same window (the open gap shows the landing spot, like Edge/Chrome);
+    //    for pinned tabs / folders / cross-window drags, show a vertical line.
     const originalPlace = dnd._placeDropIndicator;
     if (typeof originalPlace === "function") {
       dnd._placeDropIndicator = function (options) {
@@ -310,6 +503,11 @@
           return originalPlace.call(this, options);
         }
         const indicator = gZenPinnedTabManager.dragIndicator;
+        if (dragState && !lastOverPinned) {
+          indicator.hidden = true;
+          return indicator;
+        }
+        indicator.hidden = false;
         if (options?.parent && indicator.parentNode !== options.parent) {
           options.parent.appendChild(indicator);
         }
@@ -769,7 +967,8 @@
       label.setAttribute("value", "Home image");
       const status = document.createXULElement("label");
       status.className = "edge-home-status";
-      status.setAttribute("value", homeName() ? "set" : "none");
+      const existing = homeName();
+      status.setAttribute("value", existing && homeFileExists(existing) ? "set" : "none");
       const pick = document.createXULElement("button");
       pick.setAttribute("label", "Choose…");
       pick.addEventListener("command", choose);
@@ -911,8 +1110,8 @@
     home.append(title, sub, search, chips);
     wrapper.append(home);
 
-    // the account picture and name when signed in to sync, otherwise
-    // Zen's logo; a greeting for the time of day, and today's date
+    // greeting for the time of day (with first name if signed in to sync)
+    // and today's date
     const refresh = () => {
       const account = window.UIState?.get?.() || {};
       const signedIn = account.status === "signed_in";

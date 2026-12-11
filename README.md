@@ -17,7 +17,7 @@ Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Chr
 - Chrome/Edge tab shapes, taken from Chromium's own code: 208px tabs with 10px corners and a 6px gap, a short rounded separator between them, the current tab joining the address bar row with 12px curved feet, and Chrome's rounded hover pill (stopping 6px above the address bar row). Tab icons and titles sit in the middle of that pill, and the buttons at both ends of the strip, including the Windows minimise/maximise/close, line up with them.
 - The address bar is a little darker than its row, like Chrome's.
 - A start page on Zen's empty tab and new tab pages, laid out like Chrome's new tab page: greeting and date, a search box that goes to the address bar, and buttons for Downloads, History, Spaces and Settings (needs the script).
-- Drag tabs left and right to reorder them, with a drop marker. Dragging a tab out of the window shows a preview card.
+- Drag tabs left and right to reorder them: neighbours slide aside smoothly like Chrome/Edge, and dragging a tab out of the window shows a preview card.
 - Split view (two tabs in one window) is drawn as a single tab with a split icon and a divider.
 - Folders, essentials and pinned tabs fit the horizontal strip.
 - The library panel (Downloads, Media, Spaces, History…) is restyled and opens from the right side.
@@ -26,7 +26,7 @@ Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Chr
 - Little Zen (Zen 1.25's pop-up window for links from other apps) is left in Zen's own layout, so its buttons don't collide.
 - No hard-coded colours. Everything follows your Zen theme.
 
-Tested on Zen 1.25.1b on Windows 11 (125% scaling, maximized and in Little Zen) and on macOS. Zen updates can change its internals, so a future version may need fixes.
+Tested on Zen 1.26b on Windows 11 (125% scaling, maximized and in Little Zen) and on macOS. Zen updates can change its internals, so a future version may need fixes.
 
 ## Install
 
