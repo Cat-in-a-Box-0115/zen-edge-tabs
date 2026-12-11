@@ -39,11 +39,7 @@
   /* One inset for the left and right edges of everything: the tab strip,
      the address bar row and the page all line up with it */
   --edge-inset: 8px;
-  /* the window colour round the page: a little less than the inset, so
-     the page's scrollbar sits nearer the window edge instead of looking
-     like part of a frame (8px hid it; 4px was too thin). 6px is a whole
-     number of screen pixels at 150%, so the page's edge line stays crisp. */
-  --edge-page-gap: 6px;
+  --edge-page-gap: var(--edge-inset);
   /* room left of the first tab: Chrome and Edge have their 28px tab search
      button there (first tab ~40px in); with nothing there, 8px put the
      first tab against the screen edge. 25px puts the first tab's edge
@@ -79,8 +75,10 @@
   @media (resolution: 1.25dppx) { --edge-hairline-width: 0.8px; }
   @media (resolution: 1.5dppx) { --edge-hairline-width: calc(2px / 3); }
   @media (resolution: 1.75dppx) { --edge-hairline-width: calc(4px / 7); }
-  /* the page's corners, the same as a tab's (Chrome's card) */
+  /* corners of cards and panels */
   --edge-card-radius: 10px;
+  /* the page's corners as Zen draws them (for the start page over it) */
+  --edge-page-radius: 5px;
   /* Chrome's tab corners (top, and all four on a hovered tab) and the
      curved feet at the bottom of the current tab */
   --edge-tab-radius: 10px;
@@ -400,7 +398,8 @@
   /* left of the current tab, minus the left foot's solid part */
   & #navigator-toolbox::before {
     left: 0 !important;
-    right: anchor(--edge-current-tab left, 0px) !important;
+    /* (--edge-drag-shift: how far the script has slid a dragged tab) */
+    right: calc(anchor(--edge-current-tab left, 0px) - var(--edge-drag-shift, 0px)) !important;
     mask-image:
       linear-gradient(black, black),
       linear-gradient(black, black),
@@ -413,7 +412,7 @@
   }
   /* right of the current tab, minus the right foot's solid part */
   & #navigator-toolbox::after {
-    left: anchor(--edge-current-tab right, 100vw) !important;
+    left: calc(anchor(--edge-current-tab right, 100vw) + var(--edge-drag-shift, 0px)) !important;
     right: 0 !important;
     mask-image:
       linear-gradient(black, black),
@@ -427,8 +426,8 @@
   }
   /* above the current tab, including the corners outside its rounding */
   & #titlebar::before {
-    left: anchor(--edge-current-tab left, 100vw) !important;
-    right: anchor(--edge-current-tab right, 0px) !important;
+    left: calc(anchor(--edge-current-tab left, 100vw) + var(--edge-drag-shift, 0px)) !important;
+    right: calc(anchor(--edge-current-tab right, 0px) - var(--edge-drag-shift, 0px)) !important;
     bottom: calc(anchor(--edge-current-tab top, 100vh) - var(--edge-tab-radius)) !important;
     mask-image:
       linear-gradient(black, black),
@@ -673,6 +672,9 @@
     & .tab-stack {
       pointer-events: none !important;
     }
+  }
+  & #navigator-toolbox #tabbrowser-tabs .tabbrowser-tab[edge-covered]::before {
+    visibility: hidden !important;
   }
   /* Separators between tabs, like Chrome's: 2x16px with round ends, in
      the middle of the gap, and hidden beside the current or hovered tab */
@@ -1057,20 +1059,7 @@
 
   /* ---- Toolbar polish (Chrome-like row under the tabs) ---- */
 
-  /* Page card: rounder corners and a hairline edge, so it reads as a card
-     sitting in the toolbar colour. Zen's own override variable, so split
-     view and Glance follow. */
-  --zen-webview-border-radius: var(--edge-card-radius);
-  & #tabbrowser-tabpanels .browserSidebarContainer {
-    box-shadow: 0 0 0 var(--edge-hairline-width) var(--edge-hairline), 0 2px 8px rgba(0, 0, 0, 0.18) !important;
-    /* Zen 1.25 divides --zen-webview-border-radius by 2.3 (its squircle
-       factor) and draws a round corner, so the card's corners came out
-       4.35px: set them directly. A squircle (G2: the curve eases into the
-       straight edges, no kink where a circle meets them); 20px looks about
-       as big as a 14px round corner. */
-    border-radius: 20px !important;
-    corner-shape: squircle !important;
-  }
+  /* (The page's corners and shadow are Zen's own.) */
 
   /* Address bar at rest: a pill. Only its background's corners change, and
      only while it's sitting in the row: never the open dropdown or Zen's
@@ -1259,7 +1248,7 @@
   inset: 0 !important;
   z-index: 2 !important;
   pointer-events: none !important;
-  border-radius: var(--edge-card-radius, 10px) !important;
+  border-radius: var(--edge-page-radius, 5px) !important;
   background-image: var(--edge-home-image, none) !important;
   background-size: cover !important;
   background-position: center !important;
@@ -1311,7 +1300,7 @@
   align-items: center;
   justify-content: center;
   padding-bottom: 6vh;
-  border-radius: var(--edge-card-radius, 10px);
+  border-radius: var(--edge-page-radius, 5px);
   background: light-dark(#f7f7f8, #1c1c1e);
   color: light-dark(#1f1f21, #ececee);
   font-family: system-ui, sans-serif;

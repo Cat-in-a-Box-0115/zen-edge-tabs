@@ -21,7 +21,7 @@ Makes [Zen Browser](https://zen-browser.app) on Windows look and behave like Chr
 - Split view (two tabs in one window) is drawn as a single tab with a split icon and a divider.
 - Folders, essentials and pinned tabs fit the horizontal strip.
 - The library panel (Downloads, Media, Spaces, History…) is restyled and opens from the right side.
-- Chrome-style toolbar row: a pill address bar, round button hovers, bookmark chips, and the page as a card with rounder corners and a thin edge.
+- Chrome-style toolbar row: a pill address bar, round button hovers, and bookmark chips. The page keeps Zen's own corners.
 - When Zen shows its download box in the bottom-left corner (no library button on screen), clicking it opens Downloads (needs the script). The box only shows for about 2 seconds. If the library button is missing (it was on one PC after the Zen 1.25 update), open **Customize Toolbar…** and drag **Library** next to the Spaces buttons at the bottom of the sidebar; in this layout that spot is the right end of the tab strip.
 - Little Zen (Zen 1.25's pop-up window for links from other apps) is left in Zen's own layout, so its buttons don't collide.
 - No hard-coded colours. Everything follows your Zen theme.

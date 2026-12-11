@@ -13,8 +13,5 @@ user_pref("zen.window-sync.enabled", false);
 user_pref("zen.urlbar.replace-newtab", false);
 // Bookmarks bar only on that start page.
 user_pref("browser.toolbars.bookmarks.visibility", "newtab");
-// Page scrollbar: Windows 11's thin one, a little bigger (the default is
-// about 17). Its handle is wider and sits further in from the page's edge
-// line and rounded corners, so it's easier to see. It still shrinks away
-// when you're not scrolling.
+// Page scrollbar: a little bigger than the default thin one
 user_pref("widget.non-native-theme.scrollbar.size.override", 22);

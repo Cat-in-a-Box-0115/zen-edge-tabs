@@ -140,8 +140,62 @@
         moving.setAttribute("edge-sliding", "");
         sliding.add(moving);
       }
+      // The current tab's bright shape is a gap in the strip's darkening,
+      // placed from the tab itself (which stays put): move it along too
+      if (gBrowser.selectedTab.hasAttribute("edge-sliding")) {
+        document.documentElement.style.setProperty("--edge-drag-shift", `${shift}px`);
+      }
+      coverTabsUnder(shift);
+    }
+    // The sliding tab is see-through, so cut away what it covers: the part
+    // of each tab under it, and the separators there.
+    const covered = new Set();
+    const uncover = tab => {
+      tab.querySelector(".tab-stack")?.style.removeProperty("clip-path");
+      tab.removeAttribute("edge-covered");
+    };
+    function coverTabsUnder(shift) {
+      const bounds = el => window.windowUtils.getBoundsWithoutFlushing(el);
+      const cards = [...sliding].map(tab => {
+        const r = bounds(tab);
+        return { left: r.left + shift, right: r.right + shift };
+      });
+      for (const tab of gBrowser.visibleTabs) {
+        if (sliding.has(tab)) {
+          continue;
+        }
+        const r = bounds(tab);
+        // -12px: leaves a current tab's feet alone on the uncut side
+        let left = -12;
+        let right = -12;
+        let separator = false;
+        for (const card of cards) {
+          if (card.left < r.right && card.right > r.left) {
+            if (card.left > r.left) {
+              right = Math.max(right, r.right - card.left);
+            } else {
+              left = Math.max(left, card.right - r.left);
+            }
+          }
+          // (the separator sits in the gap just before the tab)
+          separator ||= card.left < r.left && card.right > r.left - 6;
+        }
+        if (left > -12 || right > -12) {
+          tab.querySelector(".tab-stack")?.style.setProperty("clip-path", `inset(-12px ${right}px -12px ${left}px)`);
+          covered.add(tab);
+        } else if (covered.has(tab)) {
+          tab.querySelector(".tab-stack")?.style.removeProperty("clip-path");
+        }
+        tab.toggleAttribute("edge-covered", separator);
+        if (separator) {
+          covered.add(tab);
+        }
+      }
     }
     const stopSliding = () => {
+      document.documentElement.style.removeProperty("--edge-drag-shift");
+      covered.forEach(uncover);
+      covered.clear();
       for (const tab of sliding) {
         tab.querySelector(".tab-stack")?.style.removeProperty("translate");
         tab.removeAttribute("edge-sliding");
@@ -213,6 +267,20 @@
           return typeof value === "function" ? value.bind(target) : value;
         },
       });
+    }
+
+    // 1d) Zen offers a split view when a dragged tab stays over the middle of
+    //     another tab's height for half a second. In a vertical list you only
+    //     pass through there; along a horizontal strip the mouse is there all
+    //     the time, so the offer kept interrupting the move. Not in this
+    //     layout (dragging a tab onto the page still makes a split).
+    const originalSplit = dnd._handle_tabDragOverToSplit;
+    if (typeof originalSplit === "function") {
+      dnd._handle_tabDragOverToSplit = function (event, ...rest) {
+        if (!horizontal()) {
+          return originalSplit.call(this, event, ...rest);
+        }
+      };
     }
 
     // 2) Before/after the tab under the mouse: its left or right half.
